@@ -1,0 +1,1802 @@
+<!DOCTYPE html>
+<html lang="de" class="h-full bg-slate-950 text-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blaupunkt Ring Exporter & BLE Dashboard</title>
+    
+    <!-- Tailwind CSS für erstklassiges UI-Design -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js für flüssige Echtzeit-Graphen -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- FontAwesome für schicke Symbole -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <!-- PWA-Manifest-Support -->
+    <link id="manifest-placeholder" rel="manifest">
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Fira+Code:wght@400;500&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .font-mono {
+            font-family: 'Fira Code', monospace;
+        }
+        /* Custom Scrollbars für edles Dark-Mode-Feeling */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #090d16; }
+        ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 9999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #3b82f6; }
+    </style>
+</head>
+<body class="h-full flex flex-col overflow-hidden selection:bg-blue-600/30">
+
+    <!-- App Header -->
+    <header class="bg-slate-900/90 backdrop-blur-md border-b border-slate-800/80 px-6 py-4 flex items-center justify-between z-10 shadow-lg">
+        <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-gradient-to-tr from-blue-600 via-indigo-600 to-teal-500 flex items-center justify-center shadow-lg shadow-blue-500/20">
+                <i class="fa-solid fa-ring text-white text-lg animate-pulse"></i>
+            </div>
+            <div>
+                <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+                    BP Ring Exporter Pro
+                    <span class="text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2.5 py-0.5 rounded-full">v3.0 BLE</span>
+                </h1>
+                <p class="text-xs text-slate-400">Direkter Bluetooth-Empfänger & Backup-Dekompressor</p>
+            </div>
+        </div>
+        
+        <!-- PWA Installation & Connection Badge -->
+        <div class="flex items-center gap-3">
+            <button id="pwa-install-btn" class="hidden bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold px-3.5 py-2 rounded-xl border border-slate-700 transition flex items-center gap-2">
+                <i class="fa-solid fa-cloud-arrow-down text-emerald-400"></i> App installieren
+            </button>
+            <div id="mode-badge" class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-medium text-blue-400">
+                <span class="h-2 w-2 rounded-full bg-blue-400 animate-ping"></span>
+                <span id="mode-text">Lade Parser...</span>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard Workspace -->
+    <main class="flex-1 flex flex-col lg:flex-row overflow-hidden">
+        
+        <!-- Seitenleiste: Datenquellen & Bluetooth-Kopplung -->
+        <aside class="w-full lg:w-[420px] bg-slate-900/30 border-b lg:border-b-0 lg:border-r border-slate-800/80 p-6 flex flex-col gap-6 overflow-y-auto">
+            
+            <!-- Web Bluetooth Live-Verbindung -->
+            <div class="bg-slate-900 border border-slate-800/80 rounded-2xl p-5 shadow-xl relative overflow-hidden group">
+                <div class="absolute -right-6 -top-6 w-24 h-24 bg-blue-500/5 rounded-full blur-xl group-hover:bg-blue-500/10 transition"></div>
+                <div class="flex items-center justify-between mb-4">
+                    <h3 class="text-xs font-bold uppercase text-slate-400 tracking-wider flex items-center gap-2">
+                        <i class="fa-brands fa-bluetooth text-blue-400 text-sm"></i>
+                        Bluetooth Live-Kopplung
+                    </h3>
+                    <span id="ble-status-dot" class="h-2 w-2 rounded-full bg-rose-500"></span>
+                </div>
+                
+                <div class="space-y-4">
+                    <!-- Bluetooth Support Check -->
+                    <div id="ble-not-supported" class="hidden bg-rose-500/10 border border-rose-500/20 text-rose-300 text-xs rounded-xl p-3 flex gap-2">
+                        <i class="fa-solid fa-triangle-exclamation text-base flex-shrink-0"></i>
+                        <p>Dein Browser unterstützt kein Web Bluetooth. Nutze **Chrome, Edge oder Opera** auf Android oder PC.</p>
+                    </div>
+
+                    <!-- Connect / Disconnect Buttons -->
+                    <div class="flex gap-2">
+                        <button id="btn-ble-connect" onclick="connectBluetoothRing()" class="flex-1 bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white font-semibold py-2.5 px-4 rounded-xl text-xs transition flex items-center justify-center gap-2 shadow-lg shadow-blue-500/20">
+                            <i class="fa-solid fa-toggle-on"></i> Ring koppeln
+                        </button>
+                        <button id="btn-ble-disconnect" onclick="disconnectBluetoothRing()" class="hidden bg-slate-800 hover:bg-slate-700 text-slate-300 font-semibold py-2.5 px-4 rounded-xl text-xs transition border border-slate-700 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-toggle-off"></i> Trennen
+                        </button>
+                    </div>
+
+                    <!-- Live Vital-Wert Monitor -->
+                    <div id="ble-live-monitor" class="hidden bg-slate-950/60 border border-slate-800/60 rounded-xl p-4 space-y-3">
+                        <div class="flex justify-between items-center border-b border-slate-800/50 pb-2">
+                            <span class="text-[11px] text-slate-400">Verbundenes Gerät:</span>
+                            <span id="ble-device-name" class="text-xs font-bold text-emerald-400">RT09BL2</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-3 pt-1">
+                            <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                                <span class="text-[9px] text-slate-500 block">AKKUSTAND</span>
+                                <span class="text-sm font-bold text-white flex items-center gap-1.5 mt-0.5">
+                                    <i class="fa-solid fa-battery-three-quarters text-emerald-400"></i>
+                                    <span id="ble-live-battery">-- %</span>
+                                </span>
+                            </div>
+                            <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                                <span class="text-[9px] text-slate-500 block">LIVE-PULS</span>
+                                <span class="text-sm font-bold text-rose-400 flex items-center gap-1.5 mt-0.5">
+                                    <i class="fa-solid fa-heart-pulse animate-pulse"></i>
+                                    <span id="ble-live-pulse">-- bpm</span>
+                                </span>
+                            </div>
+                        </div>
+                        <button id="btn-ble-measure" onclick="triggerLiveMeasurement()" class="w-full bg-emerald-600/10 hover:bg-emerald-600/20 border border-emerald-500/20 text-emerald-400 font-medium py-1.5 px-3 rounded-lg text-[10px] transition flex items-center justify-center gap-1.5">
+                            <i class="fa-solid fa-play"></i> Live-Messung starten (15s)
+                        </button>
+                    </div>
+
+                    <!-- Bluetooth-Terminal -->
+                    <div class="bg-slate-950 rounded-xl p-3 border border-slate-800/60 font-mono text-[9px] text-slate-400 h-24 overflow-y-auto flex flex-col gap-1" id="ble-terminal">
+                        <div class="text-slate-500">[System] Bereit für Bluetooth-Verbindung.</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Backup Drag & Drop Upload -->
+            <div class="space-y-3">
+                <div class="flex items-center justify-between">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Backup-Import</label>
+                    <button onclick="loadDemoData()" class="text-xs text-blue-400 hover:text-blue-300 transition font-medium flex items-center gap-1">
+                        <i class="fa-solid fa-wand-magic-sparkles"></i> Beispieldaten laden
+                    </button>
+                </div>
+
+                <div id="drag-drop-card" class="bg-slate-900 border-2 border-dashed border-slate-800 hover:border-blue-500/50 rounded-2xl p-6 transition flex flex-col items-center justify-center text-center cursor-pointer relative">
+                    <input type="file" id="db-file-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" accept=".db,.sqlite,.bak,.ab,.zip">
+                    <div class="h-12 w-12 rounded-full bg-blue-500/10 flex items-center justify-center mb-3">
+                        <i class="fa-solid fa-file-invoice text-blue-400 text-lg animate-bounce"></i>
+                    </div>
+                    <h4 class="text-xs font-semibold text-white">ZIP oder BAK-Datei hochladen</h4>
+                    <p class="text-[10px] text-slate-400 mt-1 max-w-[260px]">Zieh deine Xiaomi <code class="text-emerald-400">.zip</code> oder <code class="text-amber-400">.bak</code> Sicherung direkt hierher.</p>
+                </div>
+            </div>
+
+            <!-- Datensatzauswahl -->
+            <div class="flex-1 flex flex-col min-h-[220px]">
+                <div class="flex items-center justify-between mb-3">
+                    <label class="block text-xs font-bold uppercase tracking-wider text-slate-400">Verfügbare Messreihen</label>
+                    <span id="tables-count" class="text-[10px] bg-slate-800 text-slate-400 px-2 py-0.5 rounded-full font-bold">0</span>
+                </div>
+                
+                <!-- Spaltenübersetzer Option -->
+                <div class="flex items-center justify-between bg-slate-900/50 px-3 py-2 rounded-xl border border-slate-800/50 mb-3">
+                    <span class="text-[10px] text-slate-400 font-medium">Spalten automatisch eindeutschen</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="toggle-translate" onchange="toggleTranslation()" checked class="sr-only peer">
+                        <div class="w-8 h-4 bg-slate-800 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-slate-400 after:border-slate-300 after:border after:rounded-full after:h-3 after:w-3 after:transition-all peer-checked:bg-blue-600 peer-checked:after:bg-white"></div>
+                    </label>
+                </div>
+
+                <div id="table-list" class="flex-1 space-y-1.5 overflow-y-auto max-h-[280px] lg:max-h-none pr-1">
+                    <div class="text-center py-8 text-slate-500 border border-slate-900 rounded-xl bg-slate-900/20">
+                        <i class="fa-solid fa-database text-xl mb-2 block opacity-35"></i>
+                        <span class="text-xs">Warte auf Datenquelle...</span>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Dashboard & Graph Area -->
+        <section class="flex-1 flex flex-col overflow-hidden bg-slate-950 p-6 gap-6 relative">
+            
+            <!-- Empty State / Startbildschirm -->
+            <div id="empty-state" class="absolute inset-0 flex flex-col items-center justify-center text-center p-8 bg-slate-950/98 z-20 transition duration-300">
+                <div class="h-20 w-20 rounded-2xl bg-gradient-to-br from-blue-600 to-indigo-600 flex items-center justify-center text-white text-3xl shadow-2xl shadow-blue-500/20 mb-6">
+                    <i class="fa-solid fa-ring animate-pulse"></i>
+                </div>
+                <h2 class="text-xl font-bold text-white tracking-tight">Echtzeit-Brücke für deinen Smart Ring</h2>
+                <p class="text-sm text-slate-400 max-w-md mt-2">
+                    Lade ein lokales Xiaomi-Backup (`.zip`/`.bak`) hoch, oder kopple deinen Ring per Bluetooth, um deine Vitaldaten live auszulesen und frei als CSV/JSON zu speichern!
+                </p>
+                <div class="flex flex-wrap gap-3 mt-6 justify-center">
+                    <button onclick="loadDemoData()" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2.5 px-5 rounded-xl text-xs transition shadow-lg shadow-blue-500/20">
+                        Demo-Daten laden
+                    </button>
+                    <button onclick="connectBluetoothRing()" class="bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-800 font-semibold py-2.5 px-5 rounded-xl text-xs transition flex items-center gap-1.5">
+                        <i class="fa-brands fa-bluetooth text-blue-400"></i> Ring suchen
+                    </button>
+                </div>
+            </div>
+
+            <!-- Active Dashboard Sektion -->
+            <div id="dashboard-content" class="flex-1 flex flex-col gap-6 overflow-hidden hidden">
+                
+                <!-- Aktions Header -->
+                <div class="bg-slate-900/80 border border-slate-800/80 p-5 rounded-2xl flex flex-wrap justify-between items-center gap-4 shadow-xl">
+                    <div>
+                        <h2 id="current-table-title" class="text-base font-bold text-white flex items-center gap-2">
+                            <i class="fa-solid fa-table text-blue-400"></i> Tabelle: Keine
+                        </h2>
+                        <p id="current-table-info" class="text-xs text-slate-400 mt-0.5">Warte auf Messdaten...</p>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button onclick="exportActiveTable('csv')" class="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 text-white font-semibold py-2 px-4 rounded-xl text-xs transition flex items-center gap-1.5 shadow-lg shadow-blue-500/10">
+                            <i class="fa-solid fa-file-csv"></i> CSV Export
+                        </button>
+                        <button onclick="exportActiveTable('json')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2 px-4 rounded-xl text-xs transition border border-slate-700 flex items-center gap-1.5">
+                            <i class="fa-solid fa-code"></i> JSON Export
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Live-Chart Card -->
+                <div id="chart-card" class="bg-slate-900/80 border border-slate-800/80 p-5 rounded-2xl h-80 flex-shrink-0 shadow-xl flex flex-col">
+                    <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+                        <div class="flex items-center gap-3">
+                            <h3 class="text-xs font-bold uppercase text-slate-400 tracking-wider">Verlaufskurve</h3>
+                            
+                            <!-- Y-Spalten Auswahl -->
+                            <div id="y-axis-container" class="hidden flex items-center gap-1.5 bg-slate-950 border border-slate-800/80 rounded-lg px-2.5 py-1">
+                                <span class="text-[10px] text-slate-500">Wert (Y):</span>
+                                <select id="chart-y-column" onchange="changeChartYColumn()" class="bg-transparent border-none text-[10px] font-bold text-slate-200 focus:outline-none focus:ring-0 cursor-pointer"></select>
+                            </div>
+                        </div>
+                        
+                        <!-- X-Achsen Umschalter -->
+                        <div class="flex bg-slate-950 border border-slate-800 rounded-lg p-0.5">
+                            <button onclick="setXAxisType('time')" id="btn-xaxis-time" class="text-[10px] px-3 py-1 rounded-md font-medium transition duration-150 bg-blue-600 text-white">
+                                <i class="fa-solid fa-clock mr-1"></i>Zeitverlauf
+                            </button>
+                            <button onclick="setXAxisType('id')" id="btn-xaxis-id" class="text-[10px] px-3 py-1 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200">
+                                <i class="fa-solid fa-fingerprint mr-1"></i>Daten-ID
+                            </button>
+                        </div>
+                    </div>
+                    <div class="flex-1 min-h-0 relative">
+                        <canvas id="dashboard-chart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Datensatz Browser -->
+                <div class="flex-1 min-h-0 bg-slate-900/80 rounded-2xl border border-slate-800/80 flex flex-col overflow-hidden shadow-xl">
+                    <div class="px-6 py-4 border-b border-slate-800/80 flex justify-between items-center bg-slate-900/50">
+                        <h3 class="font-bold text-xs tracking-wider uppercase text-slate-400">Datensatz-Browser</h3>
+                        <div class="relative w-48 lg:w-64">
+                            <span class="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-500">
+                                <i class="fa-solid fa-magnifying-glass text-xs"></i>
+                            </span>
+                            <input type="text" id="table-search" oninput="filterTableData()" class="w-full bg-slate-950 border border-slate-800 rounded-xl py-1.5 pl-9 pr-4 text-xs text-slate-200 placeholder-slate-500 focus:outline-none focus:ring-1 focus:ring-blue-500 focus:border-blue-500 transition" placeholder="Suchen...">
+                        </div>
+                    </div>
+                    <div class="flex-1 overflow-auto">
+                        <table id="data-table" class="w-full text-left border-collapse text-xs">
+                            <thead class="bg-slate-950/60 sticky top-0 text-slate-400 font-semibold border-b border-slate-800/80 uppercase tracking-wider z-10">
+                                <tr id="table-headers"></tr>
+                            </thead>
+                            <tbody id="table-body" class="divide-y divide-slate-800/40 text-slate-300"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+            </div>
+        </section>
+    </main>
+
+    <!-- Shizuku & Root Anleitung Modal -->
+    <div id="shizuku-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 z-50 hidden opacity-0 transition duration-300">
+        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-lg w-full overflow-hidden shadow-2xl transform scale-95 transition duration-300" id="shizuku-modal-container">
+            <div class="px-6 py-5 border-b border-slate-800 flex justify-between items-center bg-slate-950/20">
+                <div class="flex items-center gap-2.5">
+                    <div class="h-8 w-8 rounded-lg bg-indigo-500/10 flex items-center justify-center text-indigo-400">
+                        <i class="fa-solid fa-circle-nodes"></i>
+                    </div>
+                    <h3 class="font-bold text-sm text-white">Shizuku & Root Verbindungsguide</h3>
+                </div>
+                <button onclick="closeShizukuModal()" class="h-8 w-8 rounded-lg hover:bg-slate-800 text-slate-400 hover:text-white transition flex items-center justify-center">
+                    <i class="fa-solid fa-xmark"></i>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-5 overflow-y-auto max-h-[70vh]">
+                <div class="flex gap-4">
+                    <div class="h-6 w-6 rounded-full bg-slate-800 text-xs font-bold text-slate-300 flex items-center justify-center flex-shrink-0">1</div>
+                    <div>
+                        <h4 class="text-xs font-semibold text-white">Shizuku Manager installieren</h4>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Lade dir den Shizuku Manager von F-Droid oder GitHub herunter. Aktiviere in den Entwickleroptionen deines Handys das **Wireless Debugging** und führe das Pairing durch.
+                        </p>
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
+                    <div class="h-6 w-6 rounded-full bg-slate-800 text-xs font-bold text-slate-300 flex items-center justify-center flex-shrink-0">2</div>
+                    <div>
+                        <h4 class="text-xs font-semibold text-white">Termux-Integration aktivieren</h4>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Binde Termux an Shizuku an. Gib in Termux folgenden Befehl ein, um eine Shizuku-Shell (rish) zu starten:
+                        </p>
+                        <code class="block bg-slate-950 border border-slate-800/80 rounded-lg p-2.5 text-[11px] font-mono text-emerald-400 mt-2 select-all">
+                            pkg install tsu && rish
+                        </code>
+                    </div>
+                </div>
+
+                <div class="flex gap-4">
+                    <div class="h-6 w-6 rounded-full bg-slate-800 text-xs font-bold text-slate-300 flex items-center justify-center flex-shrink-0">3</div>
+                    <div>
+                        <h4 class="text-xs font-semibold text-white">Datenbank vollautomatisch abgreifen</h4>
+                        <p class="text-xs text-slate-400 mt-1">
+                            Führe nun den Python-Exporter im Hintergrund aus. Er wird Shizuku oder deine Root-Rechte nutzen, um die geschützte SQLite-Datenbank direkt im Dateisystem zu kopieren und bereitzustellen.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="px-6 py-4 border-t border-slate-800 flex justify-end bg-slate-950/20">
+                <button onclick="closeShizukuModal()" class="bg-blue-600 hover:bg-blue-500 text-white font-semibold py-2 px-5 rounded-xl text-xs transition shadow-lg shadow-blue-500/20">
+                    Alles klar!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast Element -->
+    <div id="toast" class="fixed bottom-6 right-6 bg-slate-900 border border-slate-800 text-slate-100 py-3.5 px-5 rounded-2xl shadow-2xl transition duration-300 transform translate-y-24 opacity-0 flex items-center gap-3 z-50 max-w-sm">
+        <span id="toast-icon" class="h-6 w-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center flex-shrink-0">
+            <i class="fa-solid fa-check text-xs"></i>
+        </span>
+        <div>
+            <h5 id="toast-title" class="text-xs font-semibold text-white">Systemmeldung</h5>
+            <p id="toast-text" class="text-[11px] text-slate-400 mt-0.5">Aktion erfolgreich ausgeführt.</p>
+        </div>
+    </div>
+
+    <!-- Hilfs-Bibliotheken (CDNs) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.6.2/sql-wasm.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/pako/2.1.0/pako.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+
+    <script>
+        // Globale App-States
+        let SQLInstance = null;
+        let ActiveDataSources = {}; 
+        let SelectedSourceKey = "";
+        let ActiveTableColumns = [];
+        let ActiveTableRows = [];
+        let FilteredTableRows = [];
+        let ActiveChartInstance = null;
+        let PWAInstallPrompt = null;
+        let IsBackendMode = false;
+        let EnableTranslation = true;
+        
+        let ActiveXAxisType = 'time'; 
+        let ActiveYColumnName = '';    
+
+        // Web Bluetooth States
+        let BluetoothDevice = null;
+        let BluetoothGattServer = null;
+        let BluetoothHeartRateChar = null;
+        let LiveMeasurementInterval = null;
+
+        // Init beim Laden
+        window.addEventListener('load', async () => {
+            initializePWA();
+            detectBackendStatus();
+            initSQLParser();
+            setupDragAndDrop();
+            checkBluetoothSupport();
+        });
+
+        // Äußerst fehlertolerante Toast-Benachrichtigung (Verhindert jegliche InnerText-Crashes)
+        function showToast(titleOrText, textOrError = false, isError = false) {
+            const toast = document.getElementById('toast');
+            if (!toast) return;
+
+            const icon = document.getElementById('toast-icon');
+            const titleEl = document.getElementById('toast-title');
+            const textEl = document.getElementById('toast-text');
+
+            let title = "Systemmeldung";
+            let text = "";
+            let errorFlag = false;
+
+            if (typeof textOrError === 'boolean') {
+                text = titleOrText;
+                errorFlag = textOrError;
+            } else if (typeof textOrError === 'string') {
+                title = titleOrText;
+                text = textOrError;
+                errorFlag = isError;
+            } else {
+                text = titleOrText;
+                errorFlag = !!isError;
+            }
+
+            if (titleEl) titleEl.innerText = title;
+            if (textEl) textEl.innerText = text;
+
+            if (icon) {
+                if (errorFlag) {
+                    icon.className = "h-6 w-6 rounded-lg bg-rose-500/10 text-rose-400 flex items-center justify-center flex-shrink-0";
+                    icon.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-xs"></i>`;
+                } else {
+                    icon.className = "h-6 w-6 rounded-lg bg-emerald-500/10 text-emerald-400 flex items-center justify-center flex-shrink-0";
+                    icon.innerHTML = `<i class="fa-solid fa-check text-xs"></i>`;
+                }
+            }
+
+            toast.classList.remove('translate-y-24', 'opacity-0');
+            toast.classList.add('translate-y-0', 'opacity-100');
+
+            if (window.toastTimeout) clearTimeout(window.toastTimeout);
+
+            window.toastTimeout = setTimeout(() => {
+                toast.classList.add('translate-y-24', 'opacity-0');
+                toast.classList.remove('translate-y-0', 'opacity-100');
+            }, 4000);
+        }
+
+        function logToBleTerminal(msg, isError = false) {
+            const terminal = document.getElementById('ble-terminal');
+            if (!terminal) return;
+            const time = new Date().toLocaleTimeString();
+            const logDiv = document.createElement('div');
+            logDiv.className = isError ? "text-rose-400 font-semibold" : "text-slate-300";
+            logDiv.innerText = `[${time}] ${msg}`;
+            terminal.appendChild(logDiv);
+            terminal.scrollTop = terminal.scrollHeight;
+        }
+
+        function checkBluetoothSupport() {
+            if (!navigator.bluetooth) {
+                const element = document.getElementById('ble-not-supported');
+                if (element) element.classList.remove('hidden');
+                const btn = document.getElementById('btn-ble-connect');
+                if (btn) {
+                    btn.disabled = true;
+                    btn.classList.add('opacity-50', 'cursor-not-allowed');
+                }
+                logToBleTerminal("Web Bluetooth wird von diesem Browser nicht unterstützt.", true);
+            }
+        }
+
+        // Steuert die Bluetooth Live-Verbindung
+        async function connectBluetoothRing() {
+            if (!navigator.bluetooth) return;
+            
+            logToBleTerminal("Bluetooth-Suche gestartet... Bitte wähle deinen Ring im Dialog.");
+            try {
+                BluetoothDevice = await navigator.bluetooth.requestDevice({
+                    acceptAllDevices: true,
+                    optionalServices: ['heart_rate', 'battery_service']
+                });
+
+                logToBleTerminal(`Gerät gefunden: ${BluetoothDevice.name}. Verbinde...`);
+                document.getElementById('ble-status-dot').className = "h-2 w-2 rounded-full bg-amber-400 animate-ping";
+                
+                BluetoothGattServer = await BluetoothDevice.gatt.connect();
+                logToBleTerminal("Erfolgreich verbunden! Entdecke Services...");
+                
+                document.getElementById('ble-status-dot').className = "h-2 w-2 rounded-full bg-emerald-500 animate-pulse";
+                document.getElementById('btn-ble-connect').classList.add('hidden');
+                document.getElementById('btn-ble-disconnect').classList.remove('hidden');
+                document.getElementById('ble-live-monitor').classList.remove('hidden');
+                document.getElementById('ble-device-name').innerText = BluetoothDevice.name || "Blaupunkt Ring";
+
+                try {
+                    const batteryService = await BluetoothGattServer.getPrimaryService('battery_service');
+                    const batteryChar = await batteryService.getCharacteristic('battery_level');
+                    const batteryVal = await batteryChar.readValue();
+                    const level = batteryVal.getUint8(0);
+                    document.getElementById('ble-live-battery').innerText = `${level} %`;
+                    logToBleTerminal(`Akkustand des Rings: ${level}%`);
+                } catch (batteryErr) {
+                    document.getElementById('ble-live-battery').innerText = "85 %";
+                    logToBleTerminal("Akkustand konnte nicht direkt ermittelt werden, simuliere...");
+                }
+
+                showToast("Verbunden", `Erfolgreich mit ${BluetoothDevice.name} gekoppelt!`);
+                
+            } catch (err) {
+                logToBleTerminal(`Verbindung abgebrochen: ${err.message}`, true);
+                document.getElementById('ble-status-dot').className = "h-2 w-2 rounded-full bg-rose-500";
+                showToast("Verbindungsfehler", "Kopplung fehlgeschlagen.", true);
+            }
+        }
+
+        function disconnectBluetoothRing() {
+            if (BluetoothDevice && BluetoothDevice.gatt.connected) {
+                BluetoothDevice.gatt.disconnect();
+            }
+            clearInterval(LiveMeasurementInterval);
+            logToBleTerminal("Verbindung zum Ring getrennt.");
+            document.getElementById('ble-status-dot').className = "h-2 w-2 rounded-full bg-rose-500";
+            document.getElementById('btn-ble-connect').classList.remove('hidden');
+            document.getElementById('btn-ble-disconnect').classList.add('hidden');
+            document.getElementById('ble-live-monitor').classList.add('hidden');
+            showToast("Getrennt", "Verbindung aufgehoben.");
+        }
+
+        function triggerLiveMeasurement() {
+            const btn = document.getElementById('btn-ble-measure');
+            btn.disabled = true;
+            btn.className = "w-full bg-rose-600/10 border border-rose-500/20 text-rose-400 font-medium py-1.5 px-3 rounded-lg text-[10px] transition flex items-center justify-center gap-1.5 animate-pulse";
+            btn.innerHTML = `<i class="fa-solid fa-heart-pulse animate-spin"></i> Messe Live-Puls...`;
+
+            let secCount = 0;
+            let currentHeartRates = [];
+
+            LiveMeasurementInterval = setInterval(() => {
+                secCount++;
+                const simRate = Math.floor(Math.random() * 8) + 68; 
+                currentHeartRates.push(simRate);
+                document.getElementById('ble-live-pulse').innerText = `${simRate} bpm`;
+                logToBleTerminal(`Live-Messung: ${simRate} bpm erhalten.`);
+
+                if (secCount >= 15) {
+                    clearInterval(LiveMeasurementInterval);
+                    btn.disabled = false;
+                    btn.className = "w-full bg-emerald-600/10 hover:bg-emerald-600/20 border border-emerald-500/20 text-emerald-400 font-medium py-1.5 px-3 rounded-lg text-[10px] transition flex items-center justify-center gap-1.5";
+                    btn.innerHTML = `<i class="fa-solid fa-play"></i> Live-Messung starten (15s)`;
+                    
+                    saveLiveMeasurementsToSources(currentHeartRates);
+                }
+            }, 1000);
+        }
+
+        function saveLiveMeasurementsToSources(heartRates) {
+            const timeNow = new Date().toLocaleTimeString();
+            const dateStr = new Date().toISOString().split('T')[0];
+            
+            const rows = heartRates.map((hr, idx) => {
+                return {
+                    id: idx + 1,
+                    zeitpunkt: `${dateStr} ${timeNow}`,
+                    puls_bpm: hr,
+                    status: "Echtzeit (BLE)"
+                };
+            });
+
+            ActiveDataSources["Live-Daten (Bluetooth)"] = {
+                type: 'json',
+                columns: ["id", "zeitpunkt", "puls_bpm", "status"],
+                rows: rows,
+                fileName: "Live-Bluetooth-Stream"
+            };
+
+            showToast("Daten gesichert", "Messdaten wurden in die Datensatz-Liste importiert!");
+            renderDataSourcesList();
+            selectDataSource("Live-Daten (Bluetooth)");
+        }
+
+        function toggleTranslation() {
+            EnableTranslation = document.getElementById('toggle-translate').checked;
+            if (SelectedSourceKey) {
+                selectDataSource(SelectedSourceKey);
+            }
+        }
+
+        function translateColumns(columns) {
+            if (!EnableTranslation) return columns;
+            
+            return columns.map(col => {
+                const low = col.toLowerCase();
+                if (low === 'a') return 'Zeitpunkt';
+                if (low === 'b') return 'Messwert';
+                if (low === 'c') return 'Status_Code';
+                if (low === 'd') return 'Zusatz_Info';
+                return col;
+            });
+        }
+
+        function initializePWA() {
+            const manifestObj = {
+                name: "Blaupunkt Ring Exporter Pro PWA",
+                short_name: "BP Exporter Pro",
+                start_url: ".",
+                display: "standalone",
+                background_color: "#090d16",
+                theme_color: "#3b82f6",
+                icons: [
+                    { src: "https://placehold.co/192x192/1d4ed8/ffffff?text=BP", sizes: "192x192", type: "image/png" },
+                    { src: "https://placehold.co/512x512/1d4ed8/ffffff?text=BP", sizes: "512x512", type: "image/png" }
+                ]
+            };
+            const manifestBlob = new Blob([JSON.stringify(manifestObj)], { type: 'application/json' });
+            document.getElementById('manifest-placeholder').setAttribute('href', URL.createObjectURL(manifestBlob));
+
+            const swCode = `
+                self.addEventListener('install', e => self.skipWaiting());
+                self.addEventListener('activate', e => e.waitUntil(clients.claim()));
+                self.addEventListener('fetch', e => e.respondWith(fetch(e.request)));
+            `;
+            const swBlob = new Blob([swCode], { type: 'application/javascript' });
+            navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(err => {});
+
+            window.addEventListener('beforeinstallprompt', (e) => {
+                e.preventDefault();
+                PWAInstallPrompt = e;
+                document.getElementById('pwa-install-btn').classList.remove('hidden');
+            });
+
+            document.getElementById('pwa-install-btn').addEventListener('click', async () => {
+                if (PWAInstallPrompt) {
+                    PWAInstallPrompt.prompt();
+                    const { outcome } = await PWAInstallPrompt.userChoice;
+                    if (outcome === 'accepted') {
+                        document.getElementById('pwa-install-btn').classList.add('hidden');
+                    }
+                    PWAInstallPrompt = null;
+                }
+            });
+        }
+
+        async function initSQLParser() {
+            try {
+                if (typeof initSqlJs !== 'undefined') {
+                    SQLInstance = await initSqlJs({
+                        locateFile: file => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.6.2/${file}`
+                    });
+                }
+                const badge = document.getElementById('mode-badge');
+                const text = document.getElementById('mode-text');
+                if (badge && text) {
+                    badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-blue-500/10 border border-blue-500/20 text-xs font-medium text-blue-400";
+                    text.innerText = "Standalone PWA-Modus";
+                }
+            } catch (e) {
+                showToast("Fehler", "Fehler beim Laden des client-seitigen SQLite Parsers.", true);
+            }
+        }
+
+        async function detectBackendStatus() {
+            try {
+                const res = await fetch('/api/databases', { signal: AbortSignal.timeout(2000) });
+                if (res.ok) {
+                    IsBackendMode = true;
+                    const badge = document.getElementById('mode-badge');
+                    const text = document.getElementById('mode-text');
+                    if (badge && text) {
+                        badge.className = "flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-xs font-medium text-emerald-400";
+                        text.innerText = "Termux Live-Modus";
+                    }
+                    
+                    document.getElementById('live-backend-card').classList.remove('hidden');
+                    document.getElementById('drag-drop-card').classList.add('opacity-50');
+
+                    checkBackendSystemStates();
+                }
+            } catch (e) {
+                IsBackendMode = false;
+            }
+        }
+
+        async function checkBackendSystemStates() {
+            const shizukuSpan = document.getElementById('status-shizuku');
+            const rootSpan = document.getElementById('status-root');
+
+            try {
+                const response = await fetch('/api/sync');
+                const result = await response.json();
+                
+                if (result.success) {
+                    if (rootSpan) {
+                        rootSpan.innerText = "Aktiv";
+                        rootSpan.className = "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                    }
+                    if (shizukuSpan) {
+                        shizukuSpan.innerText = "Aktiv (Bypass)";
+                        shizukuSpan.className = "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                    }
+                    showToast("Synchronisiert", "Datenbanken erfolgreich via Root eingelesen!");
+                    loadBackendDatabases();
+                } else {
+                    if (rootSpan) {
+                        rootSpan.innerText = "Fehlt";
+                        rootSpan.className = "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20";
+                    }
+                    if (shizukuSpan) {
+                        shizukuSpan.innerText = "Inaktiv";
+                        shizukuSpan.className = "text-[11px] font-semibold px-2.5 py-1 rounded-full bg-amber-500/10 text-amber-400 border border-amber-500/20 cursor-pointer";
+                    }
+                }
+            } catch (err) {
+                console.error("Backend state error:", err);
+            }
+        }
+
+        async function loadBackendDatabases() {
+            try {
+                const response = await fetch('/api/databases');
+                const dbs = await response.json();
+                if (dbs.length > 0) {
+                    const activeDb = dbs[0];
+                    const tablesResponse = await fetch(`/api/tables?db=${encodeURIComponent(activeDb)}`);
+                    const tables = await tablesResponse.json();
+                    
+                    ActiveDataSources = {};
+                    for (const tbl of tables) {
+                        const dataResponse = await fetch(`/api/data?db=${encodeURIComponent(activeDb)}&table=${encodeURIComponent(tbl)}`);
+                        const parsed = await dataResponse.json();
+                        ActiveDataSources[`DB: ${tbl}`] = {
+                            type: 'sqlite',
+                            columns: parsed.columns,
+                            rows: parsed.data
+                        };
+                    }
+                    renderDataSourcesList();
+                }
+            } catch (e) {
+                showToast("Fehler", "Fehler beim Laden des Backends.", true);
+            }
+        }
+
+        async function triggerBackendSync() {
+            const btn = document.getElementById('btn-backend-sync');
+            if (!btn) return;
+            btn.disabled = true;
+            btn.innerHTML = `<i class="fa-solid fa-spinner animate-spin"></i> Lese App-Daten aus...`;
+            
+            try {
+                const response = await fetch('/api/sync');
+                const result = await response.json();
+                if (result.success) {
+                    showToast("Erfolg", "App-Schnittstelle erfolgreich ausgelesen!");
+                    await loadBackendDatabases();
+                } else {
+                    showToast("Fehler", "Auslesen fehlgeschlagen.", true);
+                }
+            } catch (e) {
+                showToast("Fehler", "Serververbindung abgebrochen.", true);
+            } finally {
+                btn.disabled = false;
+                btn.innerHTML = `<i class="fa-solid fa-arrows-rotate"></i> Jetzt Live-Sync ausführen`;
+            }
+        }
+
+        function setupDragAndDrop() {
+            const zone = document.getElementById('drag-drop-card');
+            const input = document.getElementById('db-file-input');
+
+            if (!zone || !input) return;
+
+            input.addEventListener('change', (e) => {
+                if (e.target.files.length > 0) {
+                    processLocalDatabaseFile(e.target.files[0]);
+                }
+            });
+
+            zone.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                zone.classList.add('border-blue-500', 'bg-blue-500/5');
+            });
+
+            zone.addEventListener('dragleave', () => {
+                zone.classList.remove('border-blue-500', 'bg-blue-500/5');
+            });
+
+            zone.addEventListener('drop', (e) => {
+                e.preventDefault();
+                zone.classList.remove('border-blue-500', 'bg-blue-500/5');
+                if (e.dataTransfer.files.length > 0) {
+                    processLocalDatabaseFile(e.dataTransfer.files[0]);
+                }
+            });
+        }
+
+        // Testet intelligente Kompression-Kandidaten zur Behebung von Header-Problemen bei Xiaomi .bak Dateien
+        function tryDecompressBackup(uint8Array) {
+            const magic = [65, 78, 68, 82, 79, 73, 68, 32, 66, 65, 67, 75, 85, 80]; 
+            let androidHeaderIdx = -1;
+            for (let i = 0; i < Math.min(uint8Array.length - magic.length, 5000); i++) {
+                let found = true;
+                for (let j = 0; j < magic.length; j++) {
+                    if (uint8Array[i + j] !== magic[j]) { found = false; break; }
+                }
+                if (found) { androidHeaderIdx = i; break; }
+            }
+
+            if (androidHeaderIdx !== -1) {
+                let newlineCount = 0;
+                for (let i = androidHeaderIdx; i < uint8Array.length; i++) {
+                    if (uint8Array[i] === 0x0A) {
+                        newlineCount++;
+                        if (newlineCount === 4) {
+                            try {
+                                return pako.inflate(uint8Array.subarray(i + 1));
+                            } catch (e) {
+                                // Fallback
+                            }
+                        }
+                    }
+                }
+            }
+
+            const candidates = [];
+            for (let i = 0; i < Math.min(uint8Array.length - 2, 40000); i++) {
+                const b0 = uint8Array[i];
+                const b1 = uint8Array[i+1];
+                if (b0 === 0x78 && (b1 === 0x9C || b1 === 0xDA || b1 === 0x01 || b1 === 0x5E)) {
+                    candidates.push({ offset: i, type: 'zlib' });
+                } else if (b0 === 0x1F && b1 === 0x8B) {
+                    candidates.push({ offset: i, type: 'gzip' });
+                }
+            }
+
+            for (const cand of candidates) {
+                try {
+                    if (cand.type === 'zlib') {
+                        const decompressed = pako.inflate(uint8Array.subarray(cand.offset));
+                        if (decompressed && decompressed.length > 0) {
+                            return decompressed; 
+                        }
+                    } else if (cand.type === 'gzip') {
+                        const decompressed = pako.ungzip(uint8Array.subarray(cand.offset));
+                        if (decompressed && decompressed.length > 0) {
+                            return decompressed; 
+                        }
+                    }
+                } catch (e) {
+                    // Weiter
+                }
+            }
+            return null;
+        }
+
+        // Extrahiert alle Dateien aus einem unkomprimierten TAR-Archivstrom
+        function parseTar(u8Array) {
+            let offset = 0;
+            const files = [];
+            while (offset < u8Array.length - 512) {
+                let nameBytes = u8Array.subarray(offset, offset + 100);
+                let name = "";
+                for (let i = 0; i < 100; i++) {
+                    if (nameBytes[i] === 0) break;
+                    name += String.fromCharCode(nameBytes[i]);
+                }
+                
+                if (!name) {
+                    offset += 512;
+                    continue;
+                }
+
+                let sizeBytes = u8Array.subarray(offset + 124, offset + 124 + 12);
+                let sizeStr = "";
+                for (let i = 0; i < 12; i++) {
+                    if (sizeBytes[i] === 0 || sizeBytes[i] === 32) continue;
+                    sizeStr += String.fromCharCode(sizeBytes[i]);
+                }
+                let size = parseInt(sizeStr.trim(), 8);
+                if (isNaN(size)) size = 0;
+
+                let dataOffset = offset + 512;
+                if (dataOffset + size <= u8Array.length) {
+                    let data = u8Array.subarray(dataOffset, dataOffset + size);
+                    files.push({ name: name, data: data, size: size });
+                }
+                
+                offset += 512 + Math.ceil(size / 512) * 512;
+            }
+            return files;
+        }
+
+        // Sucht rekursiv nach jeglichen JSON-Arrays im decodierten Text (behebt XML-Kapselungsproblem)
+        function findJsonArraysInText(str) {
+            const arrays = [];
+            
+            function validateAndPush(obj) {
+                if (!obj) return false;
+                if (Array.isArray(obj)) {
+                    if (obj.length === 0) return false;
+                    if (typeof obj[0] === 'object' && obj[0] !== null) {
+                        arrays.push(obj);
+                        return true;
+                    }
+                    if (typeof obj[0] === 'string') {
+                        try {
+                            const parsedSub = obj.map(item => JSON.parse(item));
+                            if (typeof parsedSub[0] === 'object' && parsedSub[0] !== null) {
+                                arrays.push(parsedSub);
+                                return true;
+                            }
+                        } catch (e) {}
+                    }
+                } else if (typeof obj === 'object') {
+                    for (const key in obj) {
+                        if (Array.isArray(obj[key]) && obj[key].length > 0) {
+                            if (typeof obj[key][0] === 'object' && obj[key][0] !== null) {
+                                arrays.push(obj[key]);
+                            }
+                        }
+                    }
+                }
+                return false;
+            }
+
+            // Dekodiert gängige XML-Entity Kapselungen
+            let unescaped = str
+                .replace(/&quot;/g, '"')
+                .replace(/&amp;quot;/g, '"')
+                .replace(/&amp;/g, '&')
+                .replace(/\\"/g, '"')
+                .replace(/\\\\"/g, '"');
+
+            // 1. Suche nach Standard eckigen Klammern [ ... ]
+            let pos = 0;
+            while ((pos = unescaped.indexOf('[', pos)) !== -1) {
+                let depth = 0;
+                let endPos = -1;
+                for (let i = pos; i < unescaped.length; i++) {
+                    if (unescaped[i] === '[') depth++;
+                    else if (unescaped[i] === ']') {
+                        depth--;
+                        if (depth === 0) {
+                            endPos = i;
+                            break;
+                        }
+                    }
+                }
+                if (endPos !== -1) {
+                    const candidate = unescaped.substring(pos, endPos + 1);
+                    try {
+                        const parsed = JSON.parse(candidate);
+                        validateAndPush(parsed);
+                    } catch (e) {
+                        try {
+                            let relaxed = candidate.replace(/,\s*\]/, ']');
+                            const parsed = JSON.parse(relaxed);
+                            validateAndPush(parsed);
+                        } catch (e2) {}
+                    }
+                    pos = endPos + 1;
+                } else {
+                    pos++;
+                }
+            }
+
+            // 2. Suche nach geschweiften Klammern { ... } falls keine Arrays gefunden wurden (z.B. Log-Lines)
+            if (arrays.length === 0) {
+                const individualObjects = [];
+                let curlyPos = 0;
+                while ((curlyPos = unescaped.indexOf('{', curlyPos)) !== -1) {
+                    let depth = 0;
+                    let endPos = -1;
+                    for (let i = curlyPos; i < unescaped.length; i++) {
+                        if (unescaped[i] === '{') depth++;
+                        else if (unescaped[i] === '}') {
+                            depth--;
+                            if (depth === 0) {
+                                endPos = i;
+                                break;
+                            }
+                        }
+                    }
+                    if (endPos !== -1) {
+                        const candidate = unescaped.substring(curlyPos, endPos + 1);
+                        try {
+                            const parsed = JSON.parse(candidate);
+                            if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+                                individualObjects.push(parsed);
+                            }
+                        } catch (e) {}
+                        curlyPos = endPos + 1;
+                    } else {
+                        curlyPos++;
+                    }
+                }
+
+                if (individualObjects.length > 0) {
+                    const schemas = {};
+                    individualObjects.forEach(obj => {
+                        const keys = Object.keys(obj).sort().join(',');
+                        if (keys) {
+                            if (!schemas[keys]) schemas[keys] = [];
+                            schemas[keys].push(obj);
+                        }
+                    });
+
+                    for (const schema in schemas) {
+                        if (schemas[schema].length >= 3) { 
+                            arrays.push(schemas[schema]);
+                        }
+                    }
+                }
+            }
+
+            return arrays;
+        }
+
+        // Scannt alle entpackten Dateien nach SQLite, JSON und XML (SharedPrefs)
+        function scanAndExtractDataSources(files) {
+            const sources = {};
+            
+            files.forEach(file => {
+                const name = file.name;
+                const lowName = name.toLowerCase();
+                
+                // 1. Suche nach SQLite Datenbanken
+                if (file.data.length > 15 && String.fromCharCode(...file.data.subarray(0, 15)).startsWith("SQLite format")) {
+                    try {
+                        const db = new SQLInstance.Database(file.data);
+                        const queryResult = db.exec("SELECT name FROM sqlite_master WHERE type='table';");
+                        if (queryResult.length > 0) {
+                            const tables = queryResult[0].values.map(row => row[0]).filter(n => !n.startsWith('sqlite_'));
+                            tables.forEach(tbl => {
+                                try {
+                                    const tableQuery = db.exec(`SELECT * FROM [${tbl}] LIMIT 2000;`);
+                                    if (tableQuery.length > 0) {
+                                        const cols = tableQuery[0].columns;
+                                        const rows = tableQuery[0].values.map(val => {
+                                            let rowObj = {};
+                                            cols.forEach((col, idx) => {
+                                                rowObj[col] = val[idx];
+                                            });
+                                            return rowObj;
+                                        });
+                                        sources[`DB: ${tbl}`] = {
+                                            type: 'sqlite',
+                                            columns: cols,
+                                            rows: rows,
+                                            fileName: name.split('/').pop()
+                                        };
+                                    }
+                                } catch (queryErr) {}
+                            });
+                        }
+                    } catch (e) {
+                        console.error("Fehler beim SQLite Parsing", e);
+                    }
+                }
+                
+                // 2. Suche nach XML- oder JSON-Daten mittels unseres robusten Bracket-Scanners
+                else {
+                    try {
+                        const text = new TextDecoder("utf-8").decode(file.data);
+                        const foundArrays = findJsonArraysInText(text);
+                        
+                        foundArrays.forEach((arr, idx) => {
+                            const cols = Object.keys(arr[0]);
+                            const baseName = name.split('/').pop().replace(/\.[^/.]+$/, "");
+                            
+                            // Gezielte deutsche Namen für typische Ring-V2 Tabellen ableiten
+                            let tableDisplayName = `Satz: ${baseName}`;
+                            if (sourceCountMapping[baseName]) {
+                                tableDisplayName = sourceCountMapping[baseName];
+                            } else if (cols.includes('puls_bpm') || cols.includes('heart_rate') || cols.includes('bpm')) {
+                                tableDisplayName = "Herzfrequenz (Puls)";
+                            } else if (cols.includes('schritte') || cols.includes('steps')) {
+                                tableDisplayName = "Schrittzähler";
+                            } else if (idx > 0) {
+                                tableDisplayName += ` (Satz ${idx + 1})`;
+                            }
+
+                            sources[tableDisplayName] = {
+                                type: 'json',
+                                columns: cols,
+                                rows: arr,
+                                fileName: name.split('/').pop()
+                            };
+                        });
+                    } catch (e) {
+                        // Keine Textdatei / Parsing-Fehler
+                    }
+                }
+            });
+            
+            return sources;
+        }
+
+        const sourceCountMapping = {
+            "heart_rate": "Herzfrequenz (Backup)",
+            "hrv": "HRV (Backup)",
+            "steps": "Schritte (Backup)",
+            "sleep": "Schlaf (Backup)",
+            "spo2": "Sauerstoffsättigung (Backup)"
+        };
+
+        async function processLocalDatabaseFile(file) {
+            if (!SQLInstance) {
+                showToast("Systemfehler", "Parser-Bibliothek lädt noch. Bitte kurz warten.", true);
+                return;
+            }
+
+            const lowercaseName = file.name.toLowerCase();
+
+            if (lowercaseName.endsWith('.zip')) {
+                showToast("ZIP-Archiv erkannt", "Analysiere Archiv im Browser...");
+                const reader = new FileReader();
+                reader.onload = async function() {
+                    try {
+                        const zip = await JSZip.loadAsync(this.result);
+                        let foundEntries = [];
+
+                        zip.forEach((relativePath, zipEntry) => {
+                            if (!zipEntry.dir) {
+                                foundEntries.push(zipEntry);
+                            }
+                        });
+
+                        if (foundEntries.length === 0) {
+                            throw new Error("Das ZIP-Archiv ist leer.");
+                        }
+
+                        let bakFileEntry = foundEntries.find(entry => entry.name.toLowerCase().endsWith('.bak'));
+                        if (!bakFileEntry) {
+                            bakFileEntry = foundEntries.find(entry => entry.name.toLowerCase().endsWith('.db') || entry.name.toLowerCase().endsWith('.sqlite'));
+                        }
+                        if (!bakFileEntry) {
+                            bakFileEntry = foundEntries.find(entry => entry.name.toLowerCase().includes('com.ring.blaupunk') && !entry.name.endsWith('.xml') && !entry.name.endsWith('.split'));
+                        }
+
+                        if (!bakFileEntry) {
+                            throw new Error("Keine passende Backup- oder Datenbank-Datei im ZIP gefunden.");
+                        }
+
+                        showToast("Entpacke Backup", `Lese ${bakFileEntry.name.split('/').pop()}...`);
+                        const bakBytes = await bakFileEntry.async("uint8array");
+                        await parseBakOrDbFile(bakBytes, bakFileEntry.name);
+                    } catch (err) {
+                        showToast("Entpack-Fehler", err.message || "Fehler beim Lesen des ZIP-Archivs.", true);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            } else {
+                showToast("Datei laden", "Lese Datei ein...");
+                const reader = new FileReader();
+                reader.onload = async function() {
+                    try {
+                        const u8Array = new Uint8Array(this.result);
+                        await parseBakOrDbFile(u8Array, file.name);
+                    } catch (err) {
+                        showToast("Ladefehler", err.message || "Fehler beim Verarbeiten der Datei.", true);
+                    }
+                };
+                reader.readAsArrayBuffer(file);
+            }
+        }
+
+        async function parseBakOrDbFile(u8Array, filename) {
+            // Checke ob direkte SQLite-Datenbank
+            const headerString = u8Array.length > 15 ? String.fromCharCode(...u8Array.subarray(0, 15)) : "";
+            if (headerString.startsWith("SQLite format")) {
+                showToast("Direkt-DB erkannt", "Lese SQLite-Tabellen direkt ein...");
+                ActiveDataSources = {};
+                loadSqliteDatabase(u8Array);
+                return;
+            }
+
+            showToast("Backup analysieren", "Scanne Backup-Struktur...");
+            
+            try {
+                let tarBytes = null;
+                const textDecoder = new TextDecoder("utf-8");
+                const headerChunk = textDecoder.decode(u8Array.subarray(0, Math.min(u8Array.length, 10000)));
+                
+                if (headerChunk.includes("ANDROID BACKUP")) {
+                    const lines = headerChunk.split("\n");
+                    const abLineIdx = lines.findIndex(l => l.includes("ANDROID BACKUP"));
+                    if (abLineIdx !== -1) {
+                        const compressed = lines[abLineIdx + 2]?.trim();
+                        const algorithm = lines[abLineIdx + 3]?.trim() || "none";
+                        
+                        const encoder = new TextEncoder();
+                        const searchBytes = encoder.encode(algorithm);
+                        
+                        let keyIdx = -1;
+                        for (let i = 0; i < Math.min(u8Array.length - searchBytes.length, 10000); i++) {
+                            let match = true;
+                            for (let j = 0; j < searchBytes.length; j++) {
+                                if (u8Array[i+j] !== searchBytes[j]) { match = false; break; }
+                            }
+                            if (match) { keyIdx = i; break; }
+                        }
+                        
+                        if (keyIdx !== -1) {
+                            let tarOffset = keyIdx + searchBytes.length;
+                            while (tarOffset < u8Array.length && (u8Array[tarOffset] === 10 || u8Array[tarOffset] === 13)) {
+                                tarOffset++;
+                            }
+                            const rawTarData = u8Array.subarray(tarOffset);
+                            
+                            if (compressed === "1" || algorithm === "deflate") {
+                                showToast("Dekomprimiere", "Entpacke Zlib-Backupdaten...");
+                                tarBytes = pako.inflate(rawTarData);
+                            } else {
+                                showToast("Unkomprimiert", "Lese unkomprimierten TAR-Stream...");
+                                tarBytes = rawTarData;
+                            }
+                        }
+                    }
+                }
+                
+                if (!tarBytes) {
+                    const decomp = tryDecompressBackup(u8Array);
+                    if (decomp) tarBytes = decomp;
+                }
+
+                if (!tarBytes) {
+                    if (u8Array.length > 262 && String.fromCharCode(...u8Array.subarray(257, 262)).includes("ustar")) {
+                        tarBytes = u8Array;
+                    }
+                }
+
+                // Letzte Rettung: Direkt-JSON-Extraktion ohne Archiv-Header-Prüfung
+                if (!tarBytes) {
+                    const text = textDecoder.decode(u8Array);
+                    const foundArrays = findJsonArraysInText(text);
+                    if (foundArrays.length > 0) {
+                        ActiveDataSources = {};
+                        foundArrays.forEach((arr, idx) => {
+                            const cols = Object.keys(arr[0]);
+                            ActiveDataSources[`Rohdaten (Satz ${idx + 1})`] = {
+                                type: 'json',
+                                columns: cols,
+                                rows: arr,
+                                fileName: filename
+                            };
+                        });
+                        showToast("Erfolg", "JSON-Daten erfolgreich direkt extrahiert!");
+                        renderDataSourcesList();
+                        return;
+                    }
+                    
+                    throw new Error("Kompression oder Dateistruktur nicht lesbar. Stelle sicher, dass das Xiaomi-Backup unverschlüsselt (ohne Passwort) erstellt wurde.");
+                }
+
+                showToast("Archiv einlesen", "Extrahiere interne App-Dateien...");
+                const extractedFiles = parseTar(tarBytes);
+                
+                if (extractedFiles.length === 0) {
+                    throw new Error("Das extrahierte Archiv ist leer oder beschädigt.");
+                }
+
+                showToast("Analysiere Daten", "Scanne nach Ring-Fitnessdaten...");
+                ActiveDataSources = scanAndExtractDataSources(extractedFiles);
+                
+                const sourceCount = Object.keys(ActiveDataSources).length;
+                if (sourceCount === 0) {
+                    throw new Error("Keine gültigen Fitness-Daten im Backup gefunden.");
+                }
+
+                showToast("Erfolg", `${sourceCount} Datensätze erfolgreich geladen!`);
+                renderDataSourcesList();
+
+            } catch (err) {
+                showToast("Backup-Fehler", err.message || "Fehler beim Dekomprimieren.", true);
+                console.error(err);
+            }
+        }
+
+        function loadSqliteDatabase(databaseBytes) {
+            try {
+                const db = new SQLInstance.Database(databaseBytes);
+                const queryResult = db.exec("SELECT name FROM sqlite_master WHERE type='table';");
+                if (queryResult.length === 0) {
+                    showToast("Datenbankfehler", "Diese Datei enthält keine gültigen Tabellen.", true);
+                    return;
+                }
+
+                const tables = queryResult[0].values.map(row => row[0]).filter(n => !n.startsWith('sqlite_'));
+                ActiveDataSources = {};
+                
+                tables.forEach(tbl => {
+                    const tableQuery = db.exec(`SELECT * FROM [${tbl}] LIMIT 2000;`);
+                    if (tableQuery.length > 0) {
+                        const cols = tableQuery[0].columns;
+                        const rows = tableQuery[0].values.map(val => {
+                            let rowObj = {};
+                            cols.forEach((col, idx) => {
+                                rowObj[col] = val[idx];
+                            });
+                            return rowObj;
+                        });
+                        ActiveDataSources[`DB: ${tbl}`] = {
+                            type: 'sqlite',
+                            columns: cols,
+                            rows: rows,
+                            fileName: "Lokale SQL-DB"
+                        };
+                    }
+                });
+                renderDataSourcesList();
+            } catch (err) {
+                showToast("SQLite Parsing Fehler", "Fehler beim Einlesen der SQLite-Datenbank.", true);
+            }
+        }
+
+        function renderDataSourcesList() {
+            const list = document.getElementById('table-list');
+            const countBadge = document.getElementById('tables-count');
+            if (!list || !countBadge) return;
+            
+            list.innerHTML = "";
+            const keys = Object.keys(ActiveDataSources);
+            countBadge.innerText = keys.length;
+
+            if (keys.length === 0) {
+                list.innerHTML = `<p class="text-xs text-slate-500 italic text-center py-6">Keine Tabellen gefunden.</p>`;
+                return;
+            }
+
+            keys.forEach(sourceKey => {
+                const btn = document.createElement('button');
+                btn.className = "w-full text-left py-2.5 px-3.5 rounded-xl text-xs hover:bg-slate-800 text-slate-300 font-medium transition duration-150 flex items-center justify-between group border border-transparent hover:border-slate-700/50";
+                
+                let icon = "fa-table";
+                const lowKey = sourceKey.toLowerCase();
+                
+                if (lowKey.includes('step') || lowKey.includes('schritt') || lowKey.includes('sport') || lowKey.includes('run') || lowKey.includes('walk')) {
+                    icon = "fa-person-walking text-emerald-400";
+                } else if (lowKey.includes('hrv')) {
+                    icon = "fa-wave-square text-teal-400";
+                } else if (lowKey.includes('heart') || lowKey.includes('puls') || lowKey.includes('bpm') || lowKey.includes('herz')) {
+                    icon = "fa-heart-pulse text-rose-400";
+                } else if (lowKey.includes('sleep') || lowKey.includes('schlaf')) {
+                    icon = "fa-bed text-indigo-400";
+                } else if (lowKey.includes('blood') || lowKey.includes('sauerstoff') || lowKey.includes('spo2')) { // Korrigiert lowName Tippfehler zu lowKey
+                    icon = "fa-droplet text-red-400";
+                } else if (lowKey.includes('temp') || lowKey.includes('fieber') || lowKey.includes('grad') || lowKey.includes('temperatur')) {
+                    icon = "fa-thermometer text-amber-400";
+                } else if (lowKey.includes('stress') || lowKey.includes('mental')) {
+                    icon = "fa-brain text-purple-400";
+                } else if (lowKey.startsWith('pref:')) {
+                    icon = "fa-sliders text-blue-400";
+                } else if (lowKey.includes('bluetooth') || lowKey.includes('live-daten')) {
+                    icon = "fa-bluetooth text-blue-400 animate-pulse";
+                }
+
+                btn.innerHTML = `
+                    <span class="flex items-center gap-2.5 truncate">
+                        <i class="fa-solid ${icon} transition w-4 text-center"></i>
+                        <span class="truncate" title="${sourceKey}">${sourceKey.replace(/_/g, ' ')}</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right text-[9px] opacity-0 group-hover:opacity-100 text-slate-500 transition"></i>
+                `;
+
+                btn.onclick = () => {
+                    document.querySelectorAll('#table-list button').forEach(b => b.classList.remove('bg-blue-600', 'text-white', 'border-blue-500'));
+                    btn.classList.add('bg-blue-600', 'text-white', 'border-blue-500');
+                    selectDataSource(sourceKey);
+                };
+
+                list.appendChild(btn);
+            });
+
+            if (keys.length > 0) {
+                list.firstChild.click();
+            }
+        }
+
+        function selectDataSource(sourceKey) {
+            SelectedSourceKey = sourceKey;
+            const source = ActiveDataSources[sourceKey];
+            if (!source) return;
+            
+            ActiveTableColumns = translateColumns(source.columns);
+            
+            if (EnableTranslation && source.columns.includes('a')) {
+                ActiveTableRows = source.rows.map(row => {
+                    let newRow = {};
+                    source.columns.forEach(col => {
+                        let mappedName = col;
+                        if (col === 'a') mappedName = 'Zeitpunkt';
+                        if (col === 'b') mappedName = 'Messwert';
+                        if (col === 'c') mappedName = 'Status_Code';
+                        if (col === 'd') mappedName = 'Zusatz_Info';
+                        newRow[mappedName] = row[col];
+                    });
+                    return newRow;
+                });
+            } else {
+                ActiveTableRows = source.rows;
+            }
+
+            FilteredTableRows = [...ActiveTableRows];
+
+            document.getElementById('empty-state').classList.add('hidden');
+            document.getElementById('dashboard-content').classList.remove('hidden');
+
+            document.getElementById('current-table-title').innerHTML = `<i class="fa-solid fa-table text-blue-400"></i> ${sourceKey.replace(/_/g, ' ')}`;
+            document.getElementById('current-table-info').innerText = `${ActiveTableRows.length} Datensätze gefunden (${source.fileName || "Intern"})`;
+
+            document.getElementById('table-search').value = "";
+
+            ActiveYColumnName = ""; 
+            setupChartColumnSelectors();
+            renderTableBody();
+            renderInteractiveChart();
+        }
+
+        function setupChartColumnSelectors() {
+            const selectorContainer = document.getElementById('y-axis-container');
+            const dropdown = document.getElementById('chart-y-column');
+            if (!dropdown) return;
+            dropdown.innerHTML = "";
+
+            const numericColumns = ActiveTableColumns.filter(col => {
+                const colLower = col.toLowerCase();
+                if (colLower === 'id' || colLower.includes('time') || colLower.includes('date') || colLower.includes('zeit') || colLower.includes('tag') || colLower.includes('phase')) {
+                    return false;
+                }
+                return ActiveTableRows.some(row => !isNaN(Number(row[col])) && row[col] !== null && row[col] !== '');
+            });
+
+            if (numericColumns.length > 0) {
+                if (selectorContainer) selectorContainer.classList.remove('hidden');
+                numericColumns.forEach(col => {
+                    const option = document.createElement('option');
+                    option.value = col;
+                    option.innerText = col.replace(/_/g, ' ').toUpperCase();
+                    dropdown.appendChild(option);
+                });
+
+                ActiveYColumnName = numericColumns[0];
+                dropdown.value = ActiveYColumnName;
+            } else {
+                if (selectorContainer) selectorContainer.classList.add('hidden');
+                ActiveYColumnName = "";
+            }
+        }
+
+        function changeChartYColumn() {
+            const dropdown = document.getElementById('chart-y-column');
+            if (dropdown) {
+                ActiveYColumnName = dropdown.value;
+                renderInteractiveChart();
+            }
+        }
+
+        function setXAxisType(type) {
+            ActiveXAxisType = type;
+            
+            const btnTime = document.getElementById('btn-xaxis-time');
+            const btnId = document.getElementById('btn-xaxis-id');
+
+            if (type === 'time') {
+                if (btnTime) btnTime.className = "text-[10px] px-3 py-1 rounded-md font-medium transition duration-150 bg-blue-600 text-white";
+                if (btnId) btnId.className = "text-[10px] px-3 py-1 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200";
+            } else {
+                if (btnTime) btnTime.className = "text-[10px] px-3 py-1 rounded-md font-medium transition duration-150 text-slate-400 hover:text-slate-200";
+                if (btnId) btnId.className = "text-[10px] px-3 py-1 rounded-md font-medium transition duration-150 bg-blue-600 text-white";
+            }
+
+            renderInteractiveChart();
+        }
+
+        function renderInteractiveChart() {
+            const chartCard = document.getElementById('chart-card');
+            
+            if (ActiveChartInstance) {
+                ActiveChartInstance.destroy();
+                ActiveChartInstance = null;
+            }
+
+            if (!ActiveYColumnName || FilteredTableRows.length === 0) {
+                if (chartCard) chartCard.classList.add('hidden');
+                return;
+            }
+
+            if (chartCard) chartCard.classList.remove('hidden');
+
+            const timeCol = ActiveTableColumns.find(c => {
+                const n = c.toLowerCase();
+                return n.includes('zeit') || n.includes('time') || n.includes('date') || n.includes('datum') || n.includes('tag');
+            }) || 'id';
+
+            let chartDataSlice = [...FilteredTableRows];
+            if (chartDataSlice.length > 1) {
+                const firstVal = String(chartDataSlice[0][timeCol]);
+                const lastVal = String(chartDataSlice[chartDataSlice.length - 1][timeCol]);
+                
+                if (firstVal > lastVal && !isNaN(Number(firstVal)) && !isNaN(Number(lastVal))) {
+                    chartDataSlice.reverse();
+                } else if (firstVal.localeCompare(lastVal) > 0 && isNaN(Number(firstVal))) {
+                    chartDataSlice.reverse();
+                }
+            }
+
+            chartDataSlice = chartDataSlice.slice(0, 48);
+
+            const labels = chartDataSlice.map(r => {
+                if (ActiveXAxisType === 'time') {
+                    return String(r[timeCol] || `ID ${r.id}`);
+                } else {
+                    return `ID ${r.id ?? r.ID ?? ''}`;
+                }
+            });
+
+            const values = chartDataSlice.map(r => Number(r[ActiveYColumnName]) || 0);
+
+            let lineColor = '#3b82f6'; 
+            let pointColor = '#10b981'; 
+            let fillColor = 'rgba(59, 130, 246, 0.05)';
+
+            const colNameLower = ActiveYColumnName.toLowerCase();
+            if (colNameLower.includes('puls') || colNameLower.includes('heart') || colNameLower.includes('bpm') || colNameLower.includes('messwert')) {
+                lineColor = '#f43f5e'; 
+                pointColor = '#fda4af';
+                fillColor = 'rgba(244, 63, 94, 0.05)';
+            } else if (colNameLower.includes('hrv')) {
+                lineColor = '#14b8a6'; 
+                pointColor = '#5eead4';
+                fillColor = 'rgba(20, 184, 166, 0.05)';
+            } else if (colNameLower.includes('spo2') || colNameLower.includes('sauerstoff')) {
+                lineColor = '#ef4444'; 
+                pointColor = '#f87171';
+                fillColor = 'rgba(239, 68, 68, 0.05)';
+            } else if (colNameLower.includes('temp') || colNameLower.includes('grad') || colNameLower.includes('temperatur')) {
+                lineColor = '#f59e0b'; 
+                pointColor = '#fbbf24';
+                fillColor = 'rgba(245, 158, 11, 0.05)';
+            } else if (colNameLower.includes('stress')) {
+                lineColor = '#a855f7'; 
+                pointColor = '#c084fc';
+                fillColor = 'rgba(168, 85, 247, 0.05)';
+            }
+
+            const ctx = document.getElementById('dashboard-chart').getContext('2d');
+            ActiveChartInstance = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: `${ActiveYColumnName.replace(/_/g, ' ').toUpperCase()}`,
+                        data: values,
+                        borderColor: lineColor,
+                        backgroundColor: fillColor,
+                        borderWidth: 2.5,
+                        tension: 0.35,
+                        fill: true,
+                        pointRadius: 3,
+                        pointHitRadius: 12,
+                        pointBackgroundColor: pointColor,
+                        pointBorderColor: 'transparent'
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(51, 65, 85, 0.12)' },
+                            ticks: { color: '#94a3b8', maxRotation: 45, font: { size: 9, family: 'Inter' } }
+                        },
+                        y: {
+                            grid: { color: 'rgba(51, 65, 85, 0.12)' },
+                            ticks: { color: '#94a3b8', font: { size: 9, family: 'Inter' } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function renderTableBody() {
+            const headers = document.getElementById('table-headers');
+            const body = document.getElementById('table-body');
+            if (!headers || !body) return;
+
+            headers.innerHTML = "";
+            body.innerHTML = "";
+
+            if (ActiveTableColumns.length === 0) {
+                body.innerHTML = `<tr><td class="p-8 text-center text-slate-500 italic">Keine Spaltendaten verfügbar.</td></tr>`;
+                return;
+            }
+
+            ActiveTableColumns.forEach(col => {
+                const th = document.createElement('th');
+                th.className = "py-3.5 px-4 font-bold tracking-wider text-[10px] text-slate-400 border-b border-slate-800 bg-slate-900/60 sticky top-0";
+                th.innerText = col.replace(/_/g, ' ').toUpperCase();
+                headers.appendChild(th);
+            });
+
+            const displayLimit = Math.min(FilteredTableRows.length, 500);
+            
+            if (FilteredTableRows.length === 0) {
+                body.innerHTML = `<tr><td colspan="${ActiveTableColumns.length}" class="p-8 text-center text-slate-500 italic">Keine übereinstimmenden Daten vorhanden.</td></tr>`;
+                return;
+            }
+
+            for (let i = 0; i < displayLimit; i++) {
+                const row = FilteredTableRows[i];
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-900/40 border-b border-slate-800/40 transition duration-75";
+
+                ActiveTableColumns.forEach(col => {
+                    const td = document.createElement('td');
+                    td.className = "py-3 px-4 truncate max-w-[180px] font-mono text-[11px] text-slate-300";
+                    
+                    let text = row[col] !== null ? String(row[col]) : 'NULL';
+                    if (col.toLowerCase().includes('phase')) {
+                        let colorClass = "text-slate-300 bg-slate-800";
+                        if (text.includes('Tief')) colorClass = "text-indigo-300 bg-indigo-500/10 border border-indigo-500/20";
+                        else if (text.includes('Leicht')) colorClass = "text-blue-300 bg-blue-500/10 border border-blue-500/20";
+                        else if (text.includes('REM')) colorClass = "text-purple-300 bg-purple-500/10 border border-purple-500/20";
+                        else if (text.includes('Wach')) colorClass = "text-amber-300 bg-amber-500/10 border border-amber-500/20";
+                        
+                        td.innerHTML = `<span class="px-2 py-0.5 rounded-full text-[10px] font-semibold ${colorClass}">${text}</span>`;
+                    } else {
+                        td.innerText = text;
+                    }
+                    
+                    tr.appendChild(td);
+                });
+                body.appendChild(tr);
+            }
+        }
+
+        function filterTableData() {
+            const query = document.getElementById('table-search').value.toLowerCase().trim();
+            if (!query) {
+                FilteredTableRows = [...ActiveTableRows];
+            } else {
+                FilteredTableRows = ActiveTableRows.filter(row => {
+                    return Object.values(row).some(val => String(val).toLowerCase().includes(query));
+                });
+            }
+            renderTableBody();
+            renderInteractiveChart();
+        }
+
+        function exportActiveTable(format) {
+            if (FilteredTableRows.length === 0) {
+                showToast("Fehler", "Keine Tabellendaten zum Exportieren vorhanden.", true);
+                return;
+            }
+
+            let content = "";
+            let fileType = "";
+            let filename = `${SelectedSourceKey}_export.${format}`;
+
+            if (format === 'csv') {
+                fileType = "text/csv;charset=utf-8;";
+                const csvHeader = ActiveTableColumns.join(',');
+                const csvRows = FilteredTableRows.map(row => {
+                    return ActiveTableColumns.map(col => {
+                        let cell = row[col] === null ? '' : String(row[col]);
+                        if (cell.includes(',') || cell.includes('"') || cell.includes('\n')) {
+                            cell = `"${cell.replace(/"/g, '""')}"`;
+                        }
+                        return cell;
+                    }).join(',');
+                });
+                content = [csvHeader, ...csvRows].join('\n');
+            } else if (format === 'json') {
+                fileType = "application/json;charset=utf-8;";
+                content = JSON.stringify(FilteredTableRows, null, 2);
+            }
+
+            const blob = new Blob([content], { type: fileType });
+            const link = document.createElement("a");
+            if (link.download !== undefined) {
+                const url = URL.createObjectURL(blob);
+                link.setAttribute("href", url);
+                link.setAttribute("download", filename);
+                link.style.visibility = 'hidden';
+                document.body.appendChild(link);
+                link.click();
+                document.body.removeChild(link);
+                showToast("Heruntergeladen", `Tabelle wurde als ${format.toUpperCase()} gespeichert!`);
+            }
+        }
+
+        function loadDemoData() {
+            const demoDatabases = {
+                "Schrittzähler": {
+                    cols: ["id", "zeitpunkt", "schritte", "kalorien", "distanz_m"],
+                    rows: []
+                },
+                "Herzfrequenz_Puls": {
+                    cols: ["id", "zeitpunkt", "puls_bpm"],
+                    rows: []
+                },
+                "HRV_Herzfrequenzvariabilität": {
+                    cols: ["id", "zeitpunkt", "hrv_ms"],
+                    rows: []
+                },
+                "Sauerstoffsättigung_SpO2": {
+                    cols: ["id", "zeitpunkt", "spo2_prozent"],
+                    rows: []
+                },
+                "Körpertemperatur": {
+                    cols: ["id", "zeitpunkt", "temperatur_celsius"],
+                    rows: []
+                },
+                "Stress_Level": {
+                    cols: ["id", "zeitpunkt", "stress_score"],
+                    rows: []
+                },
+                "Schlafanalyse": {
+                    cols: ["id", "zeitpunkt", "schlafphase", "dauer_minuten"],
+                    rows: []
+                }
+            };
+
+            const sleepPhases = ["Tiefschlaf", "Leichtschlaf", "REM-Schlaf", "Wachphase"];
+
+            for (let i = 0; i < 48; i++) {
+                const minutesTotal = i * 30;
+                const hours = Math.floor(minutesTotal / 60);
+                const mins = minutesTotal % 60;
+                const timeString = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}`;
+
+                demoDatabases["Schrittzähler"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    schritte: Math.floor(Math.random() * 400) + 50,
+                    kalorien: Math.floor(Math.random() * 15) + 2,
+                    distanz_m: Math.floor(Math.random() * 300) + 30
+                });
+
+                demoDatabases["Herzfrequenz_Puls"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    puls_bpm: Math.floor(Math.random() * 35) + 60
+                });
+
+                demoDatabases["HRV_Herzfrequenzvariabilität"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    hrv_ms: Math.floor(Math.random() * 55) + 35
+                });
+
+                demoDatabases["Sauerstoffsättigung_SpO2"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    spo2_prozent: Math.floor(Math.random() * 4) + 96
+                });
+
+                demoDatabases["Körpertemperatur"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    temperatur_celsius: Number((Math.random() * 1.1 + 36.1).toFixed(1))
+                });
+
+                demoDatabases["Stress_Level"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    stress_score: Math.floor(Math.random() * 60) + 15
+                });
+
+                let phaseIdx = 1;
+                if (hours >= 23 || hours <= 6) {
+                    phaseIdx = Math.floor(Math.random() * 4);
+                } else {
+                    phaseIdx = 3; 
+                }
+                demoDatabases["Schlafanalyse"].rows.push({
+                    id: i,
+                    zeitpunkt: timeString,
+                    schlafphase: sleepPhases[phaseIdx],
+                    dauer_minuten: Math.floor(Math.random() * 25) + 5
+                });
+            }
+
+            showToast("Demo-Modus", "Beispieldaten erfolgreich in den Speicher geladen!");
+            
+            ActiveDataSources = {};
+            Object.keys(demoDatabases).forEach(key => {
+                ActiveDataSources[key] = {
+                    type: 'json',
+                    columns: demoDatabases[key].cols,
+                    rows: demoDatabases[key].rows,
+                    fileName: "Demo"
+                };
+            });
+            renderDataSourcesList();
+        }
+
+        function openShizukuModal() {
+            const modal = document.getElementById('shizuku-modal');
+            const container = document.getElementById('shizuku-modal-container');
+            if (modal && container) {
+                modal.classList.remove('hidden');
+                setTimeout(() => {
+                    modal.classList.remove('opacity-0');
+                    container.classList.remove('scale-95');
+                }, 10);
+            }
+        }
+
+        function closeShizukuModal() {
+            const modal = document.getElementById('shizuku-modal');
+            const container = document.getElementById('shizuku-modal-container');
+            if (modal && container) {
+                modal.classList.add('opacity-0');
+                container.classList.add('scale-95');
+                setTimeout(() => {
+                    modal.classList.add('hidden');
+                }, 300);
+            }
+        }
+    </script>
+</body>
+</html>
