@@ -166,8 +166,7 @@ const expandSleepRow = (row: DataRow): DataRow[] => {
   const dateStr = String(row.date_str ?? "");
   const detailStr = String(row.detail ?? "");
   const startTime = Number(row.st) || 0;
-
-  let phases: Array<{ d: number; t: number }> = [];
+  let phases: Array<{ d: number; t: number }>;
   try {
     phases = JSON.parse(detailStr) as Array<{ d: number; t: number }>;
   } catch {
@@ -288,7 +287,7 @@ const expandTemperatureRows = (rows: DataRow[]): DataRow[] => {
     .map((row) => {
       const dateStr = String(row.date_str ?? "");
       const minute = Number(row.min ?? 0);
-      const rawTemp = Number(row.temperature ?? 0);
+      const rawTemp = Number(row.temperature);
       // Blaupunkt stores temperature as raw value * 0.1 offset from 30°C
       // or sometimes as direct °C * 10. Values like 20 mean ~32.0°C
       const tempCelsius = rawTemp > 100 ? rawTemp / 10 : 30 + rawTemp * 0.1;
@@ -422,7 +421,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
         result["❤️ Herzfrequenz"] = {
           type: "json",
           columns: ["zeitpunkt", "datum", "herzfrequenz_bpm"],
-          rows: allPoints.sort((a, b) => String(a.zeitpunkt ?? "").localeCompare(String(b.zeitpunkt ?? ""))),
+          rows: allPoints.sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt))),
           fileName: source.fileName,
         };
       }
@@ -455,7 +454,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
         result["🫁 Blutsauerstoff (SpO2)"] = {
           type: "json",
           columns: ["zeitpunkt", "datum", "spo2_prozent", "spo2_min", "spo2_max"],
-          rows: allPoints.sort((a, b) => String(a.zeitpunkt ?? "").localeCompare(String(b.zeitpunkt ?? ""))),
+          rows: allPoints.sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt))),
           fileName: source.fileName,
         };
       }
@@ -469,7 +468,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
         result["🌡️ Körpertemperatur"] = {
           type: "json",
           columns: ["zeitpunkt", "datum", "temperatur_celsius"],
-          rows: rows.sort((a, b) => String(a.zeitpunkt ?? "").localeCompare(String(b.zeitpunkt ?? ""))),
+          rows: rows.sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt))),
           fileName: source.fileName,
         };
       }
@@ -486,7 +485,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
         result["😰 Stresslevel"] = {
           type: "json",
           columns: ["zeitpunkt", "datum", "stress_level"],
-          rows: allPoints.sort((a, b) => String(a.zeitpunkt ?? "").localeCompare(String(b.zeitpunkt ?? ""))),
+          rows: allPoints.sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt))),
           fileName: source.fileName,
         };
       }
@@ -503,7 +502,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
         result["💚 HRV (Herzratenvariabilität)"] = {
           type: "json",
           columns: ["zeitpunkt", "datum", "hrv_ms"],
-          rows: allPoints.sort((a, b) => String(a.zeitpunkt ?? "").localeCompare(String(b.zeitpunkt ?? ""))),
+          rows: allPoints.sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt))),
           fileName: source.fileName,
         };
       }
@@ -540,7 +539,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
       if (allPoints.length > 0) {
         result["🏃 Sportaktivität"] = {
           type: "json",
-          columns: allPoints[0] ? Object.keys(allPoints[0]) : [],
+          columns: Object.keys(allPoints[0]),
           rows: allPoints,
           fileName: source.fileName,
         };
@@ -623,36 +622,16 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
 
     // ---- Skip non-health sources from backup (XML prefs, cookies, config, etc.) ----
     const keyLower = key.toLowerCase();
+    const skipKeywords = [
+      "cookies", "pref", "exit-info", "metadata", "master_table", "setting",
+      "sync", "watch_face", "custom_face", "contact", "music", "song",
+      "ebook", "feedback", "message", "gps", "breakpoint", "block",
+      "okdownload", "taskfile", "menstruation", "manual", "blood_pressure",
+      "blood_sugar", "lunch_protocol", "pay_", "dictionaries", "meta"
+    ];
     if (
       keyLower.startsWith("satz:") ||
-      keyLower.includes("cookies") ||
-      keyLower.includes("pref") ||
-      keyLower.includes("exit-info") ||
-      keyLower.includes("metadata") ||
-      keyLower.includes("master_table") ||
-      keyLower.includes("setting") ||
-      keyLower.includes("sync") ||
-      keyLower.includes("watch_face") ||
-      keyLower.includes("custom_face") ||
-      keyLower.includes("contact") ||
-      keyLower.includes("music") ||
-      keyLower.includes("song") ||
-      keyLower.includes("ebook") ||
-      keyLower.includes("feedback") ||
-      keyLower.includes("message") ||
-      keyLower.includes("gps") ||
-      keyLower.includes("breakpoint") ||
-      keyLower.includes("block") ||
-      keyLower.includes("okdownload") ||
-      keyLower.includes("taskfile") ||
-      keyLower.includes("menstruation") ||
-      keyLower.includes("manual") ||
-      keyLower.includes("blood_pressure") ||
-      keyLower.includes("blood_sugar") ||
-      keyLower.includes("lunch_protocol") ||
-      keyLower.includes("pay_") ||
-      keyLower.includes("dictionaries") ||
-      keyLower.includes("meta")
+      skipKeywords.some((kw) => keyLower.includes(kw))
     ) {
       continue;
     }
@@ -666,8 +645,8 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
   // Merge steps: detail rows + daily totals
   if (stepDetailRows.length > 0 || stepTotalRows.length > 0) {
     const allStepRows = [
-      ...stepDetailRows.sort((a, b) => String(a.zeitpunkt ?? "").localeCompare(String(b.zeitpunkt ?? ""))),
-      ...stepTotalRows.sort((a, b) => String(a.datum ?? "").localeCompare(String(b.datum ?? ""))),
+      ...stepDetailRows.sort((a, b) => String(a.zeitpunkt).localeCompare(String(b.zeitpunkt))),
+      ...stepTotalRows.sort((a, b) => String(a.datum).localeCompare(String(b.datum))),
     ];
     const allCols = new Set<string>();
     allStepRows.forEach((r) => Object.keys(r).forEach((k) => allCols.add(k)));
@@ -683,7 +662,7 @@ export const transformBlaupunktSources = (raw: DataSources): DataSources => {
   if (sleepPhaseRows.length > 0 || sleepTotalRows.length > 0) {
     const allSleepRows = [
       ...sleepPhaseRows,
-      ...sleepTotalRows.sort((a, b) => String(a.datum ?? "").localeCompare(String(b.datum ?? ""))),
+      ...sleepTotalRows.sort((a, b) => String(a.datum).localeCompare(String(b.datum))),
     ];
     const allCols = new Set<string>();
     allSleepRows.forEach((r) => Object.keys(r).forEach((k) => allCols.add(k)));
@@ -808,7 +787,7 @@ export const computeDaySummary = (sources: DataSources, date: string): DaySummar
       }
     }
 
-    if (key.includes("Temperatur")) {
+    if (key.includes("Körpertemperatur")) {
       const values = dayRows.map((r) => Number(r.temperatur_celsius)).filter((v) => v > 0);
       if (values.length > 0) {
         summary.avgTemp = Number((values.reduce((a, b) => a + b, 0) / values.length).toFixed(1));

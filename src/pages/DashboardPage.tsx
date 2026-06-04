@@ -45,6 +45,7 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
   const [xAxisType, setXAxisType] = useState<"time" | "id">("time");
   const [yColumn, setYColumn] = useState("");
   const [selectedDate, setSelectedDate] = useState("");
+  const [prevSelectedKey, setPrevSelectedKey] = useState("");
 
   const [shizukuActive, setShizukuActive] = useState(false);
   const [rootActive, setRootActive] = useState(false);
@@ -285,16 +286,15 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
   const effectiveY = yColumn || numericColumns[0] || "";
 
   // Reset yColumn when source changes
-  useEffect(() => {
+  if (selectedKey !== prevSelectedKey) {
+    setPrevSelectedKey(selectedKey);
     setYColumn("");
-  }, [selectedKey]);
+  }
 
   // Auto-select first available date when source changes
-  useEffect(() => {
-    if (sourceDates.length > 0 && !sourceDates.includes(selectedDate)) {
-      setSelectedDate(sourceDates[sourceDates.length - 1]);
-    }
-  }, [sourceDates, selectedDate]);
+  if (sourceDates.length > 0 && !sourceDates.includes(selectedDate)) {
+    setSelectedDate(sourceDates[sourceDates.length - 1] ?? "");
+  }
 
   const onExport = (format: "csv" | "json") => {
     if (selectedRows.length === 0) {

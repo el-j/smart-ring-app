@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import type { DataRow, DataSources } from "../types/models";
+import type { DataSources } from "../types/models";
 
 export const useDataSources = () => {
   const [sources, setSources] = useState<DataSources>({});
@@ -7,8 +7,8 @@ export const useDataSources = () => {
   const [search, setSearch] = useState("");
 
   const selected = selectedKey ? sources[selectedKey] : undefined;
-  const tableColumns = selected?.columns ?? [];
-  const tableRows: DataRow[] = selected?.rows ?? [];
+  const tableColumns = useMemo(() => selected?.columns ?? [], [selected]);
+  const tableRows = useMemo(() => selected?.rows ?? [], [selected]);
 
   const filteredRows = useMemo(() => {
     if (!search.trim()) return tableRows;
