@@ -1,0 +1,426 @@
+import { useEffect, useMemo, useState, useCallback } from "react";
+import { BluetoothPanel } from "../components/BluetoothPanel";
+import { ChartCard } from "../components/ChartCard";
+import { DaySummaryCards } from "../components/DaySummaryCards";
+import { DataSourceList } from "../components/DataSourceList";
+import { DataTable } from "../components/DataTable";
+import { EmptyState } from "../components/EmptyState";
+import { LiveBackendPanel } from "../components/LiveBackendPanel";
+import { ProcessingOverlay } from "../components/ProcessingOverlay";
+import { ShizukuModal } from "../components/ShizukuModal";
+import { UploadPanel } from "../components/UploadPanel";
+import { StoragePanel } from "../components/StoragePanel";
+import { useBluetooth } from "../hooks/useBluetooth";
+import { useDataSources } from "../hooks/useDataSources";
+import { toCsv, triggerDownload } from "../utils/export";
+import { parseBackupFile } from "../utils/parser";
+import type { DataSources } from "../types/models";
+import { createDemoData } from "../utils/demoData";
+import { loadData, saveData, clearData, mergeDataSources, exportData, importData } from "../utils/storage";
+import {
+  filterRowsByDate,
+  computeDaySummary,
+} from "../utils/dataTransform";
+
+interface DashboardPageProps {
+  onToast: (title: string, text: string, isError?: boolean) => void;
+  isBackendMode: boolean;
+}
+
+export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) => {
+  const bluetooth = useBluetooth();
+  const {
+    sources,
+    selectedKey,
+    selected,
+    tableColumns,
+    filteredRows,
+    search,
+    setSources,
+    setSelectedKey,
+    setSearch
+  } = useDataSources();
+  const [processing, setProcessing] = useState({ open: false, title: "", status: "", progress: 0 });
+  const [showShizuku, setShowShizuku] = useState(false);
+  const [xAxisType, setXAxisType] = useState<"time" | "id">("time");
+  const [yColumn, setYColumn] = useState("");
+  const [selectedDate, setSelectedDate] = useState("");
+
+  const [shizukuActive, setShizukuActive] = useState(false);
+  const [rootActive, setRootActive] = useState(false);
+  const [syncing, setSyncing] = useState(false);
+
+  const loadSources = useCallback((sources: DataSources) => {
+    setSources(sources);
+    const keys = Object.keys(sources).filter((k) => !k.startsWith("_meta:"));
+    // Prefer health time-series data (❤️ Herzfrequenz) over misc
+    const healthPriority = ["Herzfrequenz", "Schritte", "Schlaf", "SpO2", "Stress", "HRV", "Temperatur"];
+    const healthKey = keys.find((k) =>
+      healthPriority.some((p) => k.includes(p))
+    ) ?? keys[0] ?? "";
+    setSelectedKey(healthKey);
+  }, [setSources, setSelectedKey]);
+
+  const loadBackendDatabases = useCallback(async () => {
+    try {
+      const res = await fetch("/api/databases");
+      const dbs = (await res.json()) as string[];
+      if (dbs.length > 0) {
+        const activeDb = dbs[0];
+        const tablesRes = await fetch(`/api/tables?db=${encodeURIComponent(activeDb)}`);
+        const tables = (await tablesRes.json()) as string[];
+
+        const newSources: DataSources = {};
+        for (const tbl of tables) {
+          try {
+            const dataRes = await fetch(
+              `/api/data?db=${encodeURIComponent(activeDb)}&table=${encodeURIComponent(tbl)}`
+            );
+            const parsed = (await dataRes.json()) as { columns: string[]; data: Record<string, string | number | null>[] };
+            newSources[`DB: ${tbl}`] = {
+              type: "sqlite",
+              columns: parsed.columns,
+              rows: parsed.data,
+              fileName: activeDb
+            };
+          } catch {
+            // Ignore
+          }
+        }
+        loadSources(newSources);
+      }
+    } catch {
+      onToast("Fehler", "Fehler beim Laden des Backends.", true);
+    }
+  }, [loadSources, onToast]);
+
+  const checkBackendSystemStates = useCallback(async () => {
+    try {
+      const res = await fetch("/api/sync");
+      const result = (await res.json()) as { success: boolean };
+      if (result.success) {
+        setRootActive(true);
+        setShizukuActive(true);
+        onToast("Synchronisiert", "Datenbanken erfolgreich via Root eingelesen!");
+        await loadBackendDatabases();
+      } else {
+        setRootActive(false);
+        setShizukuActive(false);
+      }
+    } catch (err) {
+      console.error("Backend state error:", err);
+    }
+  }, [loadBackendDatabases, onToast]);
+
+  const onSync = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/sync");
+      const result = (await res.json()) as { success: boolean };
+      if (result.success) {
+        onToast("Erfolg", "App-Schnittstelle erfolgreich ausgelesen!");
+        await checkBackendSystemStates();
+      } else {
+        onToast("Fehler", "Auslesen fehlgeschlagen.", true);
+      }
+    } catch {
+      onToast("Fehler", "Serververbindung abgebrochen.", true);
+    } finally {
+      setSyncing(false);
+    }
+  };
+
+  // Load data on mount
+  useEffect(() => {
+    const initData = async () => {
+      const stored = await loadData();
+      if (stored && Object.keys(stored).length > 0) {
+        loadSources(stored);
+      }
+    };
+    initData().catch(console.error);
+  }, [loadSources]);
+
+  useEffect(() => {
+    if (isBackendMode) {
+      const timer = setTimeout(() => {
+        checkBackendSystemStates().catch(console.error);
+      }, 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isBackendMode, checkBackendSystemStates]);
+
+  const onLoadDemo = async () => {
+    const demo = createDemoData();
+    loadSources(demo);
+    await saveData(demo);
+    onToast("Demo-Modus", "Beispieldaten erfolgreich in den Speicher geladen!");
+  };
+
+  const onFileSelect = async (file: File) => {
+    setProcessing({ open: true, title: "Analysiere Sicherung...", status: "Lese Dateidaten in den Speicher ein...", progress: 20 });
+    try {
+      const newSources = await parseBackupFile(file);
+      setProcessing({ open: true, title: "Analysiere Sicherung...", status: "Datenquellen werden finalisiert...", progress: 90 });
+      
+      const existing = await loadData();
+      const merged = existing ? mergeDataSources(existing, newSources) : newSources;
+      await saveData(merged);
+      loadSources(merged);
+      onToast("Erfolgreich", "Alle Datenquellen dekomprimiert und persistent gespeichert!");
+    } catch (error) {
+      onToast("Verarbeitungsfehler", (error as Error).message, true);
+    } finally {
+      setProcessing({ open: false, title: "", status: "", progress: 0 });
+    }
+  };
+
+  const onConnectBluetooth = async () => {
+    const ok = await bluetooth.connect();
+    if (ok) onToast("Verbunden", "Erfolgreich mit deinem Ring gekoppelt!");
+    else onToast("Verbindungsfehler", "Kopplung fehlgeschlagen.", true);
+  };
+
+  const onMeasure = async () => {
+    const rates = await bluetooth.measure();
+    const dateStr = new Date().toISOString().split("T")[0];
+    const timeNow = new Date().toLocaleTimeString();
+    const rows = rates.map((hr, index) => ({ id: index + 1, zeitpunkt: `${dateStr} ${timeNow}`, puls_bpm: hr, status: "Echtzeit (BLE)" }));
+
+    const merged: DataSources = {
+      ...sources,
+      "Live-Daten (Bluetooth)": {
+        type: "json",
+        columns: ["id", "zeitpunkt", "puls_bpm", "status"],
+        rows,
+        fileName: "Live-Bluetooth-Stream"
+      }
+    };
+    loadSources(merged);
+    await saveData(merged);
+    setSelectedKey("Live-Daten (Bluetooth)");
+    onToast("Daten gesichert", "Messdaten wurden in die Datensatz-Liste importiert und persistent gespeichert!");
+  };
+
+  const onStorageExport = async () => {
+    try {
+      await exportData();
+      onToast("Exportiert", "Datenbank erfolgreich exportiert!");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Fehler beim Exportieren";
+      onToast("Export-Fehler", msg, true);
+    }
+  };
+
+  const onStorageImport = async (file: File) => {
+    setProcessing({ open: true, title: "Importiere Datenspeicher...", status: "Lese und dekomprimiere .sra Datei...", progress: 30 });
+    try {
+      const imported = await importData(file);
+      loadSources(imported);
+      onToast("Erfolg", "Datenspeicher erfolgreich importiert und geladen!");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Fehler beim Importieren";
+      onToast("Import-Fehler", msg, true);
+    } finally {
+      setProcessing({ open: false, title: "", status: "", progress: 0 });
+    }
+  };
+
+  const onStorageClear = async () => {
+    if (window.confirm("Bist du sicher, dass du alle lokalen Daten unwiderruflich loeschen moechtest?")) {
+      try {
+        await clearData();
+        setSources({});
+        setSelectedKey("");
+        onToast("Geloescht", "Lokale Datenbank wurde erfolgreich geleert.");
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "Fehler beim Loeschen";
+        onToast("Fehler", msg, true);
+      }
+    }
+  };
+
+  // ---- Date-based data filtering ----
+
+  /** Dates available for the currently selected data source. */
+  const sourceDates = useMemo(() => {
+    if (!selected) return [];
+    const dateSet = new Set<string>();
+    selected.rows.forEach((row) => {
+      const d = row.datum ?? row.date_str ?? row.zeitpunkt;
+      if (typeof d === "string" && d.length >= 10) {
+        dateSet.add(d.substring(0, 10));
+      }
+    });
+    return Array.from(dateSet).sort();
+  }, [selected]);
+
+  /** Day summary using all sources. */
+  const daySummary = useMemo(() => {
+    if (!selectedDate) return null;
+    return computeDaySummary(sources, selectedDate);
+  }, [sources, selectedDate]);
+
+  /** Rows filtered by selected date (or all rows if no date selected). */
+  const dateFilteredRows = useMemo(() => {
+    if (!selectedDate) return filteredRows;
+    return filterRowsByDate(filteredRows, selectedDate);
+  }, [filteredRows, selectedDate]);
+
+  const selectedRows = dateFilteredRows;
+  const selectedColumns = tableColumns;
+
+  const numericColumns = useMemo(() => {
+    return selectedColumns.filter((column) => {
+      const low = column.toLowerCase();
+      if (
+        ["id", "time", "date", "zeit", "tag", "phase", "datum", "quelle", "sportart", "einschlaf", "aufwach", "schlafphase", "phase_typ"].some(
+          (token) => low.includes(token)
+        )
+      ) return false;
+      return selectedRows.some((row) => !Number.isNaN(Number(row[column])) && row[column] !== "" && row[column] !== null);
+    });
+  }, [selectedColumns, selectedRows]);
+
+  const effectiveY = yColumn || numericColumns[0] || "";
+
+  // Reset yColumn when source changes
+  useEffect(() => {
+    setYColumn("");
+  }, [selectedKey]);
+
+  // Auto-select first available date when source changes
+  useEffect(() => {
+    if (sourceDates.length > 0 && !sourceDates.includes(selectedDate)) {
+      setSelectedDate(sourceDates[sourceDates.length - 1]);
+    }
+  }, [sourceDates, selectedDate]);
+
+  const onExport = (format: "csv" | "json") => {
+    if (selectedRows.length === 0) {
+      onToast("Fehler", "Keine Tabellendaten zum Exportieren vorhanden.", true);
+      return;
+    }
+
+    const fileName = `${selectedKey || "export"}_export.${format}`;
+    if (format === "csv") {
+      const csv = toCsv(selectedColumns, selectedRows);
+      triggerDownload(csv, "text/csv;charset=utf-8;", fileName);
+    } else {
+      triggerDownload(JSON.stringify(selectedRows, null, 2), "application/json;charset=utf-8;", fileName);
+    }
+    onToast("Heruntergeladen", `Tabelle wurde als ${format.toUpperCase()} gespeichert!`);
+  };
+
+  return (
+    <>
+      <main className="flex flex-1 flex-col overflow-hidden lg:flex-row">
+        <aside className="w-full overflow-y-auto border-b border-slate-800/80 bg-slate-900/30 p-6 lg:w-[420px] lg:border-b-0 lg:border-r">
+          <div className="flex flex-col gap-6">
+             <BluetoothPanel
+              unsupported={bluetooth.state.unsupported}
+              connected={bluetooth.state.connected}
+              deviceName={bluetooth.state.deviceName || "Blaupunkt Ring"}
+              battery={bluetooth.state.battery}
+              pulse={bluetooth.state.pulse}
+              logs={bluetooth.state.terminalLogs}
+              onConnect={() => { onConnectBluetooth().catch(console.error); }}
+              onDisconnect={bluetooth.disconnect}
+              onMeasure={() => { onMeasure().catch(console.error); }}
+            />
+            {isBackendMode && (
+              <LiveBackendPanel
+                shizukuActive={shizukuActive}
+                rootActive={rootActive}
+                syncing={syncing}
+                onSync={() => { onSync().catch(console.error); }}
+              />
+            )}
+             <UploadPanel
+              onLoadDemo={() => { onLoadDemo().catch(console.error); }}
+              onFileSelect={(file) => { onFileSelect(file).catch(console.error); }}
+              dimmed={isBackendMode}
+            />
+            <StoragePanel
+              hasData={Object.keys(sources).filter((k) => !k.startsWith("_meta:")).length > 0}
+              sourcesCount={Object.keys(sources).filter((k) => !k.startsWith("_meta:")).length}
+              onExport={() => { onStorageExport().catch(console.error); }}
+              onImport={(file) => { onStorageImport(file).catch(console.error); }}
+              onClear={() => { onStorageClear().catch(console.error); }}
+            />
+            <DataSourceList
+              sources={sources}
+              selectedKey={selectedKey}
+              onSelect={setSelectedKey}
+            />
+            <button
+              type="button"
+              onClick={() => setShowShizuku(true)}
+              className="rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20"
+            >
+              Shizuku &amp; Root Guide anzeigen
+            </button>
+          </div>
+        </aside>
+
+        <section className="relative flex flex-1 flex-col gap-6 overflow-auto bg-slate-950 p-6">
+          {!selected && <EmptyState onLoadDemo={() => { onLoadDemo().catch(console.error); }} onConnectBluetooth={() => { onConnectBluetooth().catch(console.error); }} />}
+
+          <div className={`${selected ? "flex" : "hidden"} flex-1 flex-col gap-6`}>
+            {/* Header bar */}
+            <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/80 p-5 shadow-xl">
+              <div>
+                <h2 className="flex items-center gap-2 text-base font-bold text-white">
+                  <i className="fa-solid fa-table text-blue-400" /> {selectedKey.replace(/_/g, " ")}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-400">
+                  {selectedRows.length} Datensaetze
+                  {selectedDate ? ` am ${new Date(selectedDate + "T12:00:00").toLocaleDateString("de-DE")}` : ""}
+                  {" "}({selected?.fileName || "Intern"})
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => onExport("csv")}
+                  className="flex items-center gap-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-blue-700 px-4 py-2 text-xs font-semibold text-white shadow-lg shadow-blue-500/10 transition hover:from-blue-500 hover:to-blue-600"
+                >
+                  <i className="fa-solid fa-file-csv" /> Export CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onExport("json")}
+                  className="flex items-center gap-1.5 rounded-xl border border-slate-700 bg-slate-800 px-4 py-2 text-xs font-semibold text-slate-200 transition hover:bg-slate-700"
+                >
+                  <i className="fa-solid fa-file-code" /> Export JSON
+                </button>
+              </div>
+            </div>
+
+            {/* Day summary cards */}
+            {daySummary && <DaySummaryCards summary={daySummary} />}
+
+            {/* Chart */}
+            <ChartCard
+              rows={selectedRows}
+              columns={selectedColumns}
+              sourceKey={selectedKey}
+              yColumn={effectiveY}
+              onYColumnChange={setYColumn}
+              xAxisType={xAxisType}
+              onXAxisTypeChange={setXAxisType}
+              selectedDate={selectedDate}
+              availableDates={sourceDates}
+              onDateChange={setSelectedDate}
+            />
+
+            {/* Data table */}
+            <DataTable columns={selectedColumns} rows={selectedRows} search={search} onSearchChange={setSearch} />
+          </div>
+        </section>
+      </main>
+      <ProcessingOverlay open={processing.open} title={processing.title} status={processing.status} progress={processing.progress} />
+      <ShizukuModal open={showShizuku} onClose={() => setShowShizuku(false)} />
+    </>
+  );
+};

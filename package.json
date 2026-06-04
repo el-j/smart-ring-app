@@ -1,0 +1,70 @@
+{
+  "name": "smart-ring-app",
+  "version": "0.0.1",
+  "description": "smart ring app for tracking and exporting all data from your smart-ring. fully local, no account, no server",
+  "keywords": [
+    "smartring",
+    "smart",
+    "ring",
+    "blaupunkt",
+    "export",
+    "lifetracker",
+    "lifedata"
+  ],
+  "homepage": "https://github.com/el-j/smart-ring-app#readme",
+  "bugs": {
+    "url": "https://github.com/el-j/smart-ring-app/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/el-j/smart-ring-app.git"
+  },
+  "license": "MIT",
+  "author": "Fabian Althaus",
+  "type": "module",
+  "main": "src/main.tsx",
+  "scripts": {
+    "test": "vitest run --coverage",
+    "test:unit": "vitest run",
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "lint": "eslint . --max-warnings=0",
+    "test:watch": "vitest",
+    "typecheck": "tsc --noEmit"
+  },
+  "private": true,
+  "dependencies": {
+    "chart.js": "^4.5.1",
+    "jszip": "^3.10.1",
+    "pako": "^2.1.0",
+    "react": "^19.2.7",
+    "react-dom": "^19.2.7",
+    "react-router-dom": "^7.16.0",
+    "sql.js": "^1.14.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@testing-library/jest-dom": "^6.9.1",
+    "@testing-library/react": "^16.3.2",
+    "@testing-library/user-event": "^14.6.1",
+    "@types/node": "^25.9.1",
+    "@types/react": "^19.2.16",
+    "@types/react-dom": "^19.2.3",
+    "@types/pako": "^2.0.4",
+    "@types/sql.js": "^1.4.11",
+    "@vitejs/plugin-react": "^6.0.2",
+    "@vitest/coverage-v8": "^4.1.8",
+    "autoprefixer": "^10.5.0",
+    "eslint": "^10.4.1",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.2",
+    "jsdom": "^29.1.1",
+    "postcss": "^8.5.15",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.60.1",
+    "vite": "^8.0.16",
+    "vitest": "^4.1.8"
+  }
+}
