@@ -8,11 +8,13 @@ import { AboutPage } from "./pages/AboutPage";
 import { DashboardPage } from "./pages/DashboardPage";
 import { ImpressumPage } from "./pages/ImpressumPage";
 import { LandingPage } from "./pages/LandingPage";
+import { useTranslation } from "./hooks/useTranslation";
 
 const App = () => {
   const { canInstall, install } = usePwaInstall();
   const { toast, showToast } = useToast();
   const [isBackendMode, setIsBackendMode] = useState(false);
+  const { t } = useTranslation();
 
   useEffect(() => {
     fetch("/api/databases", { signal: AbortSignal.timeout(2000) })
@@ -25,15 +27,15 @@ const App = () => {
 
   const onInstall = () => {
     install().then((accepted) => {
-      if (accepted) showToast("Installation", "PWA wurde installiert.");
+      if (accepted) showToast(t("common.success"), t("common.pwa_installed"));
     }).catch(console.error);
   };
 
-  const modeText = isBackendMode ? "Termux Live-Modus" : "Standalone PWA-Modus";
+  const modeText = isBackendMode ? t("backend.title") : t("header.local_mode");
 
   return (
     <div className="flex h-full flex-col overflow-hidden bg-slate-950 text-slate-100">
-      <AppHeader canInstall={canInstall} onInstall={onInstall} modeText={modeText} />
+      <AppHeader canInstall={canInstall} onInstall={onInstall} modeText={modeText} isLiveMode={isBackendMode} />
       <Routes>
         <Route path="/" element={<LandingPage />} />
         <Route path="/app" element={<DashboardPage onToast={showToast} isBackendMode={isBackendMode} />} />

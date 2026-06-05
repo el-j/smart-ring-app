@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { useTranslation } from "../hooks/useTranslation";
 import { BluetoothPanel } from "../components/BluetoothPanel";
 import { ChartCard } from "../components/ChartCard";
 import { DaySummaryCards } from "../components/DaySummaryCards";
@@ -28,6 +29,7 @@ interface DashboardPageProps {
 }
 
 export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) => {
+  const { t, tSourceKey, locale } = useTranslation();
   const bluetooth = useBluetooth();
   const {
     sources,
@@ -91,9 +93,9 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
         loadSources(newSources);
       }
     } catch {
-      onToast("Fehler", "Fehler beim Laden des Backends.", true);
+      onToast(t("common.error"), t("dashboard.toasts.sync_api_fail"), true);
     }
-  }, [loadSources, onToast]);
+  }, [loadSources, onToast, t]);
 
   const checkBackendSystemStates = useCallback(async () => {
     try {
@@ -102,7 +104,7 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
       if (result.success) {
         setRootActive(true);
         setShizukuActive(true);
-        onToast("Synchronisiert", "Datenbanken erfolgreich via Root eingelesen!");
+        onToast(t("common.success"), t("dashboard.toasts.sync_success"));
         await loadBackendDatabases();
       } else {
         setRootActive(false);
@@ -111,7 +113,7 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
     } catch (err) {
       console.error("Backend state error:", err);
     }
-  }, [loadBackendDatabases, onToast]);
+  }, [loadBackendDatabases, onToast, t]);
 
   const onSync = async () => {
     setSyncing(true);
@@ -119,13 +121,13 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
       const res = await fetch("/api/sync");
       const result = (await res.json()) as { success: boolean };
       if (result.success) {
-        onToast("Erfolg", "App-Schnittstelle erfolgreich ausgelesen!");
+        onToast(t("common.success"), t("dashboard.toasts.sync_success"));
         await checkBackendSystemStates();
       } else {
-        onToast("Fehler", "Auslesen fehlgeschlagen.", true);
+        onToast(t("common.error"), t("dashboard.toasts.sync_fail"), true);
       }
     } catch {
-      onToast("Fehler", "Serververbindung abgebrochen.", true);
+      onToast(t("common.error"), t("dashboard.toasts.sync_conn_fail"), true);
     } finally {
       setSyncing(false);
     }
@@ -155,22 +157,22 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
     const demo = createDemoData();
     loadSources(demo);
     await saveData(demo);
-    onToast("Demo-Modus", "Beispieldaten erfolgreich in den Speicher geladen!");
+    onToast(t("common.success"), t("dashboard.toasts.demo_success"));
   };
 
   const onFileSelect = async (file: File) => {
-    setProcessing({ open: true, title: "Analysiere Sicherung...", status: "Lese Dateidaten in den Speicher ein...", progress: 20 });
+    setProcessing({ open: true, title: t("dashboard.toasts.parse_start"), status: t("dashboard.toasts.parse_read"), progress: 20 });
     try {
       const newSources = await parseBackupFile(file);
-      setProcessing({ open: true, title: "Analysiere Sicherung...", status: "Datenquellen werden finalisiert...", progress: 90 });
+      setProcessing({ open: true, title: t("dashboard.toasts.parse_start"), status: t("dashboard.toasts.parse_finalizing"), progress: 90 });
       
       const existing = await loadData();
       const merged = existing ? mergeDataSources(existing, newSources) : newSources;
       await saveData(merged);
       loadSources(merged);
-      onToast("Erfolgreich", "Alle Datenquellen dekomprimiert und persistent gespeichert!");
+      onToast(t("common.success"), t("dashboard.toasts.parse_success"));
     } catch (error) {
-      onToast("Verarbeitungsfehler", (error as Error).message, true);
+      onToast(t("common.error"), (error as Error).message, true);
     } finally {
       setProcessing({ open: false, title: "", status: "", progress: 0 });
     }
@@ -178,15 +180,15 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
 
   const onConnectBluetooth = async () => {
     const ok = await bluetooth.connect();
-    if (ok) onToast("Verbunden", "Erfolgreich mit deinem Ring gekoppelt!");
-    else onToast("Verbindungsfehler", "Kopplung fehlgeschlagen.", true);
+    if (ok) onToast(t("common.success"), t("dashboard.toasts.connected_success"));
+    else onToast(t("common.error"), t("dashboard.toasts.connected_fail"), true);
   };
 
   const onMeasure = async () => {
     const rates = await bluetooth.measure();
     const dateStr = new Date().toISOString().split("T")[0];
     const timeNow = new Date().toLocaleTimeString();
-    const rows = rates.map((hr, index) => ({ id: index + 1, zeitpunkt: `${dateStr} ${timeNow}`, puls_bpm: hr, status: "Echtzeit (BLE)" }));
+    const rows = rates.map((hr, index) => ({ id: index + 1, zeitpunkt: `${dateStr} ${timeNow}`, puls_bpm: hr, status: t("sources.live_data") }));
 
     const merged: DataSources = {
       ...sources,
@@ -200,43 +202,43 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
     loadSources(merged);
     await saveData(merged);
     setSelectedKey("Live-Daten (Bluetooth)");
-    onToast("Daten gesichert", "Messdaten wurden in die Datensatz-Liste importiert und persistent gespeichert!");
+    onToast(t("common.success"), t("dashboard.toasts.live_import_success"));
   };
 
   const onStorageExport = async () => {
     try {
       await exportData();
-      onToast("Exportiert", "Datenbank erfolgreich exportiert!");
+      onToast(t("common.success"), t("dashboard.toasts.export_success"));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Fehler beim Exportieren";
-      onToast("Export-Fehler", msg, true);
+      onToast(t("common.error"), msg, true);
     }
   };
 
   const onStorageImport = async (file: File) => {
-    setProcessing({ open: true, title: "Importiere Datenspeicher...", status: "Lese und dekomprimiere .sra Datei...", progress: 30 });
+    setProcessing({ open: true, title: t("dashboard.toasts.import_start"), status: t("dashboard.toasts.import_read"), progress: 30 });
     try {
       const imported = await importData(file);
       loadSources(imported);
-      onToast("Erfolg", "Datenspeicher erfolgreich importiert und geladen!");
+      onToast(t("common.success"), t("dashboard.toasts.import_success"));
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Fehler beim Importieren";
-      onToast("Import-Fehler", msg, true);
+      onToast(t("common.error"), msg, true);
     } finally {
       setProcessing({ open: false, title: "", status: "", progress: 0 });
     }
   };
 
   const onStorageClear = async () => {
-    if (window.confirm("Bist du sicher, dass du alle lokalen Daten unwiderruflich loeschen moechtest?")) {
+    if (window.confirm(t("storage.confirm_clear"))) {
       try {
         await clearData();
         setSources({});
         setSelectedKey("");
-        onToast("Geloescht", "Lokale Datenbank wurde erfolgreich geleert.");
+        onToast(t("common.success"), t("dashboard.toasts.clear_success"));
       } catch (err) {
         const msg = err instanceof Error ? err.message : "Fehler beim Loeschen";
-        onToast("Fehler", msg, true);
+        onToast(t("common.error"), msg, true);
       }
     }
   };
@@ -298,7 +300,7 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
 
   const onExport = (format: "csv" | "json") => {
     if (selectedRows.length === 0) {
-      onToast("Fehler", "Keine Tabellendaten zum Exportieren vorhanden.", true);
+      onToast(t("common.error"), t("dashboard.toasts.no_data_export"), true);
       return;
     }
 
@@ -309,7 +311,7 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
     } else {
       triggerDownload(JSON.stringify(selectedRows, null, 2), "application/json;charset=utf-8;", fileName);
     }
-    onToast("Heruntergeladen", `Tabelle wurde als ${format.toUpperCase()} gespeichert!`);
+    onToast(t("common.success"), t("dashboard.toasts.download_success", { format: format.toUpperCase() }));
   };
 
   return (
@@ -358,7 +360,7 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
               onClick={() => setShowShizuku(true)}
               className="rounded-xl border border-indigo-500/20 bg-indigo-500/10 px-3 py-2 text-xs font-semibold text-indigo-300 transition hover:bg-indigo-500/20"
             >
-              Shizuku &amp; Root Guide anzeigen
+              {t("dashboard.guide_button")}
             </button>
           </div>
         </aside>
@@ -371,12 +373,12 @@ export const DashboardPage = ({ onToast, isBackendMode }: DashboardPageProps) =>
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-800/80 bg-slate-900/80 p-5 shadow-xl">
               <div>
                 <h2 className="flex items-center gap-2 text-base font-bold text-white">
-                  <i className="fa-solid fa-table text-blue-400" /> {selectedKey.replace(/_/g, " ")}
+                  <i className="fa-solid fa-table text-blue-400" /> {tSourceKey(selectedKey)}
                 </h2>
                 <p className="mt-0.5 text-xs text-slate-400">
-                  {selectedRows.length} Datensaetze
-                  {selectedDate ? ` am ${new Date(selectedDate + "T12:00:00").toLocaleDateString("de-DE")}` : ""}
-                  {" "}({selected?.fileName || "Intern"})
+                  {selectedRows.length} {t("dashboard.datasets")}
+                  {selectedDate ? ` ${t("dashboard.at_date")} ${new Date(selectedDate + "T12:00:00").toLocaleDateString(locale === "de" ? "de-DE" : locale === "fr" ? "fr-FR" : locale === "es" ? "es-ES" : "en-US")}` : ""}
+                  {" "}({selected?.fileName || t("common.internal")})
                 </p>
               </div>
               <div className="flex items-center gap-2">

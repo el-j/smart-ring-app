@@ -1,3 +1,4 @@
+import { useTranslation } from "../hooks/useTranslation";
 import type { DaySummary } from "../utils/dataTransform";
 
 interface DaySummaryCardsProps {
@@ -20,12 +21,15 @@ const formatMinutesToHours = (minutes: number): string => {
 };
 
 export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
+  const { tColumn, locale } = useTranslation();
   const cards: MetricCardData[] = [];
+
+  const langLocale = locale === "de" ? "de-DE" : locale === "fr" ? "fr-FR" : locale === "es" ? "es-ES" : "en-US";
 
   if (summary.avgHeartRate !== null) {
     cards.push({
       icon: "fa-solid fa-heart-pulse",
-      label: "Ø Herzfrequenz",
+      label: tColumn("avg_herzfrequenz"),
       value: String(summary.avgHeartRate),
       unit: "BPM",
       color: "text-rose-400",
@@ -36,8 +40,8 @@ export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
   if (summary.totalSteps !== null) {
     cards.push({
       icon: "fa-solid fa-person-walking",
-      label: "Schritte",
-      value: summary.totalSteps.toLocaleString("de-DE"),
+      label: tColumn("schritte"),
+      value: summary.totalSteps.toLocaleString(langLocale),
       unit: summary.totalDistance ? `${(summary.totalDistance / 1000).toFixed(1)} km` : "",
       color: "text-blue-400",
       bgColor: "from-blue-500/10 to-blue-600/5 border-blue-500/20",
@@ -47,7 +51,7 @@ export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
   if (summary.sleepMinutes !== null && summary.sleepMinutes > 0) {
     cards.push({
       icon: "fa-solid fa-moon",
-      label: "Schlafzeit",
+      label: tColumn("schlafzeit"),
       value: formatMinutesToHours(summary.sleepMinutes),
       unit: "",
       color: "text-indigo-400",
@@ -58,7 +62,7 @@ export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
   if (summary.avgSpo2 !== null) {
     cards.push({
       icon: "fa-solid fa-lungs",
-      label: "Ø SpO2",
+      label: tColumn("avg_spo2"),
       value: String(summary.avgSpo2),
       unit: "%",
       color: "text-red-400",
@@ -69,7 +73,7 @@ export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
   if (summary.avgStress !== null) {
     cards.push({
       icon: "fa-solid fa-brain",
-      label: "Ø Stress",
+      label: tColumn("avg_stress"),
       value: String(summary.avgStress),
       unit: "/ 100",
       color: "text-purple-400",
@@ -80,7 +84,7 @@ export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
   if (summary.avgHrv !== null) {
     cards.push({
       icon: "fa-solid fa-wave-square",
-      label: "Ø HRV",
+      label: tColumn("avg_hrv"),
       value: String(summary.avgHrv),
       unit: "ms",
       color: "text-emerald-400",
@@ -91,7 +95,7 @@ export const DaySummaryCards = ({ summary }: DaySummaryCardsProps) => {
   if (summary.avgTemp !== null) {
     cards.push({
       icon: "fa-solid fa-temperature-half",
-      label: "Ø Temperatur",
+      label: tColumn("avg_temp"),
       value: String(summary.avgTemp),
       unit: "°C",
       color: "text-amber-400",

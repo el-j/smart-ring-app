@@ -1,3 +1,4 @@
+import { useTranslation } from "../hooks/useTranslation";
 import type { DataSources } from "../types/models";
 
 interface DataSourceListProps {
@@ -20,13 +21,14 @@ const iconForKey = (key: string): string => {
 };
 
 export const DataSourceList = ({ sources, selectedKey, onSelect }: DataSourceListProps) => {
+  const { t, tSourceKey } = useTranslation();
   // Filter out _meta: keys — those are hidden metadata, not user-facing
   const keys = Object.keys(sources).filter((k) => !k.startsWith("_meta:"));
 
   return (
     <div className="flex min-h-[220px] flex-1 flex-col">
       <div className="mb-3 flex items-center justify-between">
-        <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">Gesundheitsdaten</label>
+        <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">{t("dashboard.health_data")}</label>
         <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-400">{keys.length}</span>
       </div>
 
@@ -34,7 +36,7 @@ export const DataSourceList = ({ sources, selectedKey, onSelect }: DataSourceLis
         {keys.length === 0 && (
           <div className="rounded-xl border border-slate-900 bg-slate-900/20 py-8 text-center text-slate-500">
             <i className="fa-solid fa-database mb-2 block text-xl opacity-35" />
-            <span className="text-xs">Warte auf Datenquelle...</span>
+            <span className="text-xs">{t("dashboard.waiting_sources")}</span>
           </div>
         )}
         {keys.map((key) => (
@@ -50,8 +52,8 @@ export const DataSourceList = ({ sources, selectedKey, onSelect }: DataSourceLis
           >
             <span className="flex items-center gap-2.5 truncate">
               <i className={`fa-solid w-4 text-center ${iconForKey(key)}`} />
-              <span className="truncate" title={key}>
-                {key.replace(/_/g, " ")}
+              <span className="truncate" title={tSourceKey(key)}>
+                {tSourceKey(key)}
               </span>
             </span>
             <i className="fa-solid fa-chevron-right text-[9px] text-slate-500 opacity-0 transition group-hover:opacity-100" />

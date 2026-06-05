@@ -5,6 +5,7 @@ import { usePwaInstall } from "../hooks/usePwaInstall";
 import { useDataSources } from "../hooks/useDataSources";
 import { useBluetooth } from "../hooks/useBluetooth";
 import type { DataSources } from "../types/models";
+import { LanguageProvider } from "../hooks/useTranslation";
 
 describe("useToast hook", () => {
   beforeEach(() => {
@@ -169,27 +170,33 @@ describe("useBluetooth hook", () => {
     mockBluetooth = {
       requestDevice: vi.fn()
     };
-    originalBluetooth = (navigator as any).bluetooth;
-    (navigator as any).bluetooth = mockBluetooth;
+    if (typeof navigator !== "undefined" && navigator !== null) {
+      originalBluetooth = (navigator as any).bluetooth;
+      (navigator as any).bluetooth = mockBluetooth;
+    }
   });
 
   afterEach(() => {
-    if (originalBluetooth === undefined) {
-      delete (navigator as any).bluetooth;
-    } else {
-      (navigator as any).bluetooth = originalBluetooth;
+    if (typeof navigator !== "undefined" && navigator !== null) {
+      if (originalBluetooth === undefined) {
+        delete (navigator as any).bluetooth;
+      } else {
+        (navigator as any).bluetooth = originalBluetooth;
+      }
     }
     vi.restoreAllMocks();
   });
 
   it("checks browser support correctly", () => {
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
     expect(result.current.state.unsupported).toBe(false);
   });
 
   it("reports unsupported if navigator.bluetooth is missing", async () => {
-    delete (navigator as any).bluetooth;
-    const { result } = renderHook(() => useBluetooth());
+    if (typeof navigator !== "undefined" && navigator !== null) {
+      delete (navigator as any).bluetooth;
+    }
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
     expect(result.current.state.unsupported).toBe(true);
 
     // Call connect to cover the unsupported branch inside connect()
@@ -215,7 +222,7 @@ describe("useBluetooth hook", () => {
     };
     mockBluetooth.requestDevice.mockResolvedValue(mockDevice);
 
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
 
     let connectSuccess = false;
     await act(async () => {
@@ -226,7 +233,7 @@ describe("useBluetooth hook", () => {
     expect(result.current.state.connected).toBe(true);
     expect(result.current.state.deviceName).toBe("Smart Ring 9");
     expect(result.current.state.battery).toBe("75 %");
-    expect(result.current.state.terminalLogs[result.current.state.terminalLogs.length - 1]).toContain("Erfolgreich verbunden");
+    expect(result.current.state.terminalLogs[result.current.state.terminalLogs.length - 1]).toContain("Connected successfully");
   });
 
   it("falls back to default battery value if GATT read fails", async () => {
@@ -241,7 +248,7 @@ describe("useBluetooth hook", () => {
     };
     mockBluetooth.requestDevice.mockResolvedValue(mockDevice);
 
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
 
     let connectSuccess = false;
     await act(async () => {
@@ -255,7 +262,7 @@ describe("useBluetooth hook", () => {
   it("returns false and logs error on connection failure", async () => {
     mockBluetooth.requestDevice.mockRejectedValue(new Error("User cancelled"));
 
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
 
     let connectSuccess = true;
     await act(async () => {
@@ -267,7 +274,7 @@ describe("useBluetooth hook", () => {
   });
 
   it("handles bluetooth disconnect", async () => {
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
 
     act(() => {
       result.current.disconnect();
@@ -279,7 +286,7 @@ describe("useBluetooth hook", () => {
   });
 
   it("simulates taking a live heart rate measurement", async () => {
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
     let rates: number[] = [];
 
     await act(async () => {
@@ -288,12 +295,12 @@ describe("useBluetooth hook", () => {
 
     expect(rates.length).toBe(15);
     expect(result.current.state.pulse).toContain("bpm");
-    expect(result.current.state.terminalLogs[result.current.state.terminalLogs.length - 1]).toContain("Live-Messung");
+    expect(result.current.state.terminalLogs[result.current.state.terminalLogs.length - 1]).toContain("Live Measurement");
   });
 
   it("handles case where navigator is undefined", () => {
     vi.stubGlobal("navigator", undefined);
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
     expect(result.current.state.unsupported).toBe(true);
     vi.unstubAllGlobals();
   });
@@ -305,7 +312,7 @@ describe("useBluetooth hook", () => {
     };
     mockBluetooth.requestDevice.mockResolvedValue(mockDevice);
 
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
 
     let connectSuccess = true;
     await act(async () => {
@@ -328,9 +335,11 @@ describe("useBluetooth hook", () => {
       name: undefined,
       gatt: mockGatt
     };
-    mockBluetooth.requestDevice.mockResolvedValue(mockDevice);
+    if (mockBluetooth && mockBluetooth.requestDevice) {
+      mockBluetooth.requestDevice.mockResolvedValue(mockDevice);
+    }
 
-    const { result } = renderHook(() => useBluetooth());
+    const { result } = renderHook(() => useBluetooth(), { wrapper: LanguageProvider });
 
     let connectSuccess = false;
     await act(async () => {

@@ -2,8 +2,8 @@ import { useCallback, useMemo, useState } from "react";
 import type { ToastState } from "../types/models";
 
 const INITIAL_TOAST: ToastState = {
-  title: "Systemmeldung",
-  text: "Aktion erfolgreich ausgefuehrt.",
+  title: "",
+  text: "",
   isError: false,
   visible: false
 };

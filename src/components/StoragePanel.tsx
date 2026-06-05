@@ -1,3 +1,5 @@
+import { useTranslation } from "../hooks/useTranslation";
+
 interface StoragePanelProps {
   hasData: boolean;
   sourcesCount: number;
@@ -13,11 +15,13 @@ export const StoragePanel = ({
   onImport,
   onClear
 }: StoragePanelProps) => {
+  const { t } = useTranslation();
+
   return (
     <div className="space-y-3">
       <div className="flex items-center justify-between">
         <label className="block text-xs font-bold uppercase tracking-wider text-slate-400">
-          Datenspeicher (Lokal)
+          {t("storage.title")}
         </label>
         {hasData && (
           <button
@@ -25,7 +29,7 @@ export const StoragePanel = ({
             onClick={onClear}
             className="flex items-center gap-1 text-[10px] font-medium text-red-400 transition hover:text-red-300"
           >
-            <i className="fa-solid fa-trash-can" /> Speicher leeren
+            <i className="fa-solid fa-trash-can" /> {t("storage.clear")}
           </button>
         )}
       </div>
@@ -39,11 +43,11 @@ export const StoragePanel = ({
             <i className="fa-solid fa-database text-xs" />
           </div>
           <div>
-            <h5 className="text-xs font-semibold text-white">Datenbank-Status</h5>
+            <h5 className="text-xs font-semibold text-white">{t("storage.status")}</h5>
             <p className="mt-0.5 text-[10px] text-slate-400">
               {hasData 
-                ? `${sourcesCount} Datenquelle(n) persistent gespeichert.`
-                : "Keine lokalen Daten gespeichert. Lade ein Backup hoch oder nutze Demo-Daten."}
+                ? t("storage.desc", { count: sourcesCount })
+                : t("storage.empty")}
             </p>
           </div>
         </div>
@@ -61,7 +65,7 @@ export const StoragePanel = ({
                 : "bg-slate-800 text-slate-500 cursor-not-allowed"
             }`}
           >
-            <i className="fa-solid fa-download" /> Export (.sra)
+            <i className="fa-solid fa-download" /> {t("storage.export").replace(" (.sra)", "")}
           </button>
 
           {/* Import Button */}
@@ -79,7 +83,7 @@ export const StoragePanel = ({
                 }
               }}
             />
-            <i className="fa-solid fa-upload" /> Import (.sra)
+            <i className="fa-solid fa-upload" /> {t("storage.import").replace(" (.sra)", "")}
           </label>
         </div>
       </div>

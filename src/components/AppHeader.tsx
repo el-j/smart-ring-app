@@ -1,12 +1,17 @@
 import { Link, NavLink } from "react-router-dom";
+import { useTranslation } from "../hooks/useTranslation";
+import type { Locale } from "../utils/i18n";
 
 interface AppHeaderProps {
   canInstall: boolean;
   onInstall: () => void;
   modeText: string;
+  isLiveMode: boolean;
 }
 
-export const AppHeader = ({ canInstall, onInstall, modeText }: AppHeaderProps) => {
+export const AppHeader = ({ canInstall, onInstall, modeText, isLiveMode }: AppHeaderProps) => {
+  const { locale, setLocale, t } = useTranslation();
+
   return (
     <header className="z-10 flex items-center justify-between border-b border-slate-800/80 bg-slate-900/90 px-6 py-4 shadow-lg backdrop-blur-md">
       <div className="flex items-center gap-3">
@@ -15,48 +20,64 @@ export const AppHeader = ({ canInstall, onInstall, modeText }: AppHeaderProps) =
         </div>
         <div>
           <h1 className="flex items-center gap-2 text-base font-bold tracking-tight text-white">
-            BP Ring Exporter Pro
+            {t("header.title")}
             <span className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-400">v3.2 Worker</span>
           </h1>
-          <p className="text-xs text-slate-400">Multi-Threaded Backup Parser & Bluetooth Live-Receiver</p>
+          <p className="text-xs text-slate-400">{t("header.subtitle")}</p>
         </div>
       </div>
 
       <div className="flex items-center gap-3">
         <nav className="hidden items-center gap-2 text-xs md:flex">
           <NavLink to="/" end className={({ isActive }) => `rounded-lg border px-3 py-2 transition ${isActive ? "border-indigo-500 bg-indigo-500/20 text-indigo-300" : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-            Home
+            {t("header.landing")}
           </NavLink>
           <NavLink to="/app" className={({ isActive }) => `rounded-lg border px-3 py-2 transition ${isActive ? "border-indigo-500 bg-indigo-500/20 text-indigo-300" : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-            Dashboard
+            {t("header.dashboard")}
           </NavLink>
           <NavLink to="/about" className={({ isActive }) => `rounded-lg border px-3 py-2 transition ${isActive ? "border-indigo-500 bg-indigo-500/20 text-indigo-300" : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-            About
+            {t("header.about")}
           </NavLink>
           <NavLink to="/impressum" className={({ isActive }) => `rounded-lg border px-3 py-2 transition ${isActive ? "border-indigo-500 bg-indigo-500/20 text-indigo-300" : "border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700"}`}>
-            Impressum
+            {t("header.impressum")}
           </NavLink>
           <Link to="https://github.com/el-j/smart-ring-app" target="_blank" rel="noreferrer" className="rounded-lg border border-blue-500/20 bg-blue-500/10 px-3 py-2 text-blue-300 hover:bg-blue-500/20">
             GitHub
           </Link>
         </nav>
+
+        {/* Language selector dropdown */}
+        <div className="rounded-lg border border-slate-700 bg-slate-850 px-2 py-1">
+          <select
+            value={locale}
+            onChange={(e) => setLocale(e.target.value as Locale)}
+            className="bg-transparent text-xs font-semibold text-slate-200 outline-none cursor-pointer"
+          >
+            <option value="de" className="bg-slate-900 text-slate-200">DE</option>
+            <option value="en" className="bg-slate-900 text-slate-200">EN</option>
+            <option value="fr" className="bg-slate-900 text-slate-200">FR</option>
+            <option value="es" className="bg-slate-900 text-slate-200">ES</option>
+          </select>
+        </div>
+
         <button
           type="button"
           onClick={onInstall}
           className={`${canInstall ? "flex" : "hidden"} items-center gap-2 rounded-lg border border-slate-700 bg-slate-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-slate-700`}
         >
-          <i className="fa-solid fa-cloud-arrow-down text-emerald-400" /> App installieren
+          <i className="fa-solid fa-cloud-arrow-down text-emerald-400" /> {t("header.install")}
         </button>
+
         <div
           className={`flex items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium ${
-            modeText === "Termux Live-Modus"
+            isLiveMode
               ? "border-emerald-500/20 bg-emerald-500/10 text-emerald-400"
               : "border-blue-500/20 bg-blue-500/10 text-blue-400"
           }`}
         >
           <span
             className={`h-2 w-2 animate-ping rounded-full ${
-              modeText === "Termux Live-Modus" ? "bg-emerald-400" : "bg-blue-400"
+              isLiveMode ? "bg-emerald-400" : "bg-blue-400"
             }`}
           />
           <span>{modeText}</span>

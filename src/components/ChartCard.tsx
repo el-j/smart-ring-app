@@ -11,6 +11,7 @@ import {
   Tooltip,
   Legend,
 } from "chart.js";
+import { useTranslation } from "../hooks/useTranslation";
 import { useEffect, useMemo, useRef } from "react";
 import type { DataRow } from "../types/models";
 import { SOURCE_INTERVALS } from "../utils/dataTransform";
@@ -131,6 +132,7 @@ export const ChartCard = ({
   availableDates,
   onDateChange,
 }: ChartCardProps) => {
+  const { t, tColumn, locale } = useTranslation();
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const chartRef = useRef<Chart | null>(null);
 
@@ -217,7 +219,7 @@ export const ChartCard = ({
         labels,
         datasets: [
           {
-            label: yColumn.replace(/_/g, " "),
+            label: tColumn(yColumn),
             data: values,
             borderColor: lineColor,
             backgroundColor: useBarChart
@@ -262,14 +264,14 @@ export const ChartCard = ({
               },
               label: (item) => {
                 const val = item.parsed.y;
-                if (val === null || val === undefined) return "Keine Daten";
+                if (val === null || val === undefined) return t("dashboard.keine_daten");
                 const col = yColumn.toLowerCase();
                 if (col.includes("herzfrequenz") || col.includes("bpm")) return `${val} BPM`;
                 if (col.includes("spo2")) return `${val} %`;
                 if (col.includes("hrv")) return `${val} ms`;
                 if (col.includes("stress")) return `Stress: ${val}`;
                 if (col.includes("temp")) return `${val} °C`;
-                if (col.includes("schritt")) return `${val.toLocaleString()} Schritte`;
+                if (col.includes("schritt")) return `${val.toLocaleString()} ${t("columns.schritte")}`;
                 if (col.includes("kalor")) return `${val} kcal`;
                 if (col.includes("dauer")) return `${val} min`;
                 if (col.includes("distanz")) return `${val} m`;
@@ -310,7 +312,7 @@ export const ChartCard = ({
       chartRef.current?.destroy();
       chartRef.current = null;
     };
-  }, [rows, yColumn, xAxisType, timeCol, useBarChart, intervalMinutes, selectedDate, sourceKey]);
+  }, [rows, yColumn, xAxisType, timeCol, useBarChart, intervalMinutes, selectedDate, sourceKey, t, tColumn]);
 
   if (numericColumns.length === 0 || rows.length === 0) return null;
 
@@ -320,7 +322,7 @@ export const ChartCard = ({
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <h3 className="text-xs font-bold uppercase tracking-wider text-slate-400">
-            Daten-Visualisierung
+            {t("dashboard.visualisation")}
           </h3>
           {/* Y-Column Selector */}
           <div className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1">
@@ -331,7 +333,7 @@ export const ChartCard = ({
             >
               {numericColumns.map((column) => (
                 <option key={column} value={column}>
-                  {column.replace(/_/g, " ").toUpperCase()}
+                  {tColumn(column).toUpperCase()}
                 </option>
               ))}
             </select>
@@ -358,15 +360,18 @@ export const ChartCard = ({
                 onChange={(e) => onDateChange(e.target.value)}
                 className="rounded-lg border border-slate-800 bg-slate-950 px-2 py-1 text-[10px] text-slate-200 outline-none"
               >
-                <option value="">Alle Tage</option>
+                <option value="">{t("dashboard.all_days")}</option>
                 {availableDates.map((d) => (
                   <option key={d} value={d}>
-                    {new Date(d + "T12:00:00").toLocaleDateString("de-DE", {
-                      weekday: "short",
-                      day: "2-digit",
-                      month: "2-digit",
-                      year: "numeric",
-                    })}
+                    {new Date(d + "T12:00:00").toLocaleDateString(
+                      locale === "de" ? "de-DE" : locale === "fr" ? "fr-FR" : locale === "es" ? "es-ES" : "en-US",
+                      {
+                        weekday: "short",
+                        day: "2-digit",
+                        month: "2-digit",
+                        year: "numeric",
+                      }
+                    )}
                   </option>
                 ))}
               </select>
@@ -395,7 +400,7 @@ export const ChartCard = ({
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              Zeit
+              {t("dashboard.axis_time")}
             </button>
             <button
               type="button"
@@ -406,7 +411,7 @@ export const ChartCard = ({
                   : "text-slate-400 hover:text-slate-200"
               }`}
             >
-              Index
+              {t("dashboard.axis_index")}
             </button>
           </div>
         </div>
@@ -416,7 +421,7 @@ export const ChartCard = ({
       {stats && (
         <div className="mb-3 flex gap-4 text-[10px]">
           <span className="text-slate-500">
-            <span className="font-semibold text-emerald-400">{stats.count}</span> Messpunkte
+            <span className="font-semibold text-emerald-400">{stats.count}</span> {t("dashboard.measure_points")}
           </span>
           <span className="text-slate-500">
             Min: <span className="font-semibold text-blue-400">{stats.min}</span>
@@ -429,7 +434,7 @@ export const ChartCard = ({
           </span>
           {selectedDate && intervalMinutes > 0 && (
             <span className="text-slate-500">
-              <span className="font-semibold text-slate-400">24h</span> Zeitachse
+              {t("dashboard.timeline_axis")}
             </span>
           )}
         </div>

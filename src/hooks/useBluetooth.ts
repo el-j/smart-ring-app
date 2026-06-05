@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from "react";
+import { useTranslation } from "./useTranslation";
 
 interface BluetoothGattServer {
   connect: () => Promise<BluetoothGattServer>;
@@ -40,16 +41,17 @@ interface BluetoothHookState {
 const createTimestamp = (): string => new Date().toLocaleTimeString();
 
 export const useBluetooth = () => {
+  const { t } = useTranslation();
   const nav = typeof navigator !== "undefined" ? (navigator as BluetoothNavigator) : null;
 
-  const [state, setState] = useState<BluetoothHookState>({
+  const [state, setState] = useState<BluetoothHookState>(() => ({
     connected: false,
     deviceName: "",
     battery: "-- %",
     pulse: "-- bpm",
-    terminalLogs: ["[System] Bereit fuer Bluetooth-Verbindung."],
+    terminalLogs: [t("bluetooth.logs.ready")],
     unsupported: !nav?.bluetooth
-  });
+  }));
 
   const appendLog = useCallback((message: string) => {
     setState((current) => ({
@@ -60,11 +62,11 @@ export const useBluetooth = () => {
 
   const connect = useCallback(async () => {
     if (!nav?.bluetooth) {
-      appendLog("Web Bluetooth wird von diesem Browser nicht unterstuetzt.");
+      appendLog(t("bluetooth.logs.unsupported"));
       return false;
     }
 
-    appendLog("Bluetooth-Suche gestartet... Bitte waehle deinen Ring im Dialog.");
+    appendLog(t("bluetooth.logs.searching"));
     try {
       const device = await nav.bluetooth.requestDevice({
         acceptAllDevices: true,
@@ -81,7 +83,7 @@ export const useBluetooth = () => {
         const batteryVal = await batteryChar.readValue();
         battery = `${batteryVal.getUint8(0)} %`;
       } catch {
-        appendLog("Akkustand konnte nicht direkt ermittelt werden, simuliere...");
+        appendLog(t("bluetooth.logs.simulating_battery"));
       }
 
       setState((current) => ({
@@ -90,13 +92,13 @@ export const useBluetooth = () => {
         deviceName: device.name || "Blaupunkt Ring",
         battery
       }));
-      appendLog("Erfolgreich verbunden.");
+      appendLog(t("bluetooth.logs.connected"));
       return true;
     } catch (error) {
-      appendLog(`Verbindung abgebrochen: ${(error as Error).message}`);
+      appendLog(t("bluetooth.logs.disconnected_err", { error: (error as Error).message }));
       return false;
     }
-  }, [nav, appendLog]);
+  }, [nav, appendLog, t]);
 
   const disconnect = useCallback(() => {
     setState((current) => ({
@@ -105,8 +107,8 @@ export const useBluetooth = () => {
       deviceName: "",
       pulse: "-- bpm"
     }));
-    appendLog("Verbindung zum Ring getrennt.");
-  }, [appendLog]);
+    appendLog(t("bluetooth.logs.disconnected"));
+  }, [appendLog, t]);
 
   const measure = useCallback(async (): Promise<number[]> => {
     // Simulate async delay for the live measurement
@@ -122,9 +124,9 @@ export const useBluetooth = () => {
       ...current,
       pulse: `${latest} bpm`
     }));
-    appendLog(`Live-Messung: ${latest} bpm erhalten.`);
+    appendLog(t("bluetooth.logs.live_measure", { bpm: latest }));
     return values;
-  }, [appendLog]);
+  }, [appendLog, t]);
 
   return useMemo(
     () => ({

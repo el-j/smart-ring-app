@@ -1,22 +1,16 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { translateColumnName, translateColumns } from "../utils/translations";
 import { toCsv, triggerDownload } from "../utils/export";
 import { createDemoData } from "../utils/demoData";
+import * as dataTransform from "../utils/dataTransform";
 
-describe("translations utility", () => {
-  it("translates column names correctly", () => {
-    expect(translateColumnName("a")).toBe("Zeitpunkt");
-    expect(translateColumnName("b")).toBe("Messwert");
-    expect(translateColumnName("c")).toBe("Status_Code");
-    expect(translateColumnName("d")).toBe("Zusatz_Info");
-    expect(translateColumnName("unknown")).toBe("unknown");
-    expect(translateColumnName("A")).toBe("Zeitpunkt");
-  });
-
-  it("translates an array of columns when enabled", () => {
-    const cols = ["a", "b", "c", "d", "other"];
-    expect(translateColumns(cols, true)).toEqual(["Zeitpunkt", "Messwert", "Status_Code", "Zusatz_Info", "other"]);
-    expect(translateColumns(cols, false)).toEqual(cols);
+describe("dataTransform exports", () => {
+  it("exports all functions correctly", () => {
+    expect(dataTransform.transformBlaupunktSources).toBeDefined();
+    expect(dataTransform.computeDaySummary).toBeDefined();
+    expect(dataTransform.filterRowsByDate).toBeDefined();
+    expect(dataTransform.extractAvailableDates).toBeDefined();
+    expect(dataTransform.SOURCE_INTERVALS).toBeDefined();
+    expect(dataTransform.isDataTransformReady()).toBe(true);
   });
 });
 
