@@ -1,6 +1,6 @@
 export type Locale = "de" | "en" | "fr" | "es";
 
-export const translations: Record<Locale, Record<string, object>> = {
+export const translations: Record<Locale, Record<string, Record<string, string | Record<string, string> | null>>> = {
   de: {
     common: {
       loading: "Laden...",
@@ -258,6 +258,46 @@ export const translations: Record<Locale, Record<string, object>> = {
       male: "Männlich",
       female: "Weiblich",
     },
+    settings: {
+      title: "Einstellungen",
+      tab_general: "Allgemein",
+      tab_sync: "Cloud-Sync",
+      tab_legal: "Rechtliches & Impressum",
+      general: {
+        title: "Allgemeine Einstellungen",
+        lang: "Anzeigesprache",
+        theme: "Design-Farbschema",
+        device_profile: "Aktives Smart-Ring/Watch Profil",
+        device_hint: "Wähle das passende Profil für dein Wearable. Dies bestimmt die Standard-Grenzwerte und Konvertierungen."
+      },
+      sync: {
+        title: "Cloud-Synchronisation (Plugin-System)",
+        subtitle: "Verbinde einen externen Speicher-Anbieter, um deine Daten sicher und verschlüsselt zu sichern und auf anderen Geräten zu synchronisieren.",
+        toggle_label: "Cloud-Synchronisation aktivieren",
+        provider: "Synchronisations-Provider",
+        testing: "Verbindung wird geprüft...",
+        test_success: "Verbindung erfolgreich hergestellt!",
+        test_fail: "Verbindung fehlgeschlagen. Bitte Einstellungen prüfen.",
+        syncing: "Synchronisiere Daten...",
+        pull_success: "Daten erfolgreich aus der Cloud geladen!",
+        pull_fail: "Fehler beim Laden der Cloud-Daten.",
+        push_success: "Daten erfolgreich in die Cloud gesichert!",
+        push_fail: "Fehler beim Speichern in der Cloud."
+      }
+    },
+    legal: {
+      gdpr: {
+        title: "Datenschutz (DSGVO Konformität)",
+        subtitle: "100% Lokale Datenverarbeitung",
+        desc1: "Diese Anwendung verarbeitet und speichert alle deine sensiblen Gesundheitsdaten (wie Puls, Schlaf, Schritte) ausschließlich lokal im Speicher deines Webbrowsers (IndexedDB). Es werden keine Daten an uns oder Dritte übertragen.",
+        desc2: "Die optionale Cloud-Synchronisation erfolgt direkt über den von dir konfigurierten Cloud-Speicher (z.B. WebDAV). Deine Anmeldedaten werden nur lokal in deinem Browser verschlüsselt gespeichert."
+      },
+      disclaimer: {
+        title: "Rechtlicher Hinweis & Blaupunkt Marken-Disclaimer",
+        subtitle: "Unabhängige Drittanbieter-App",
+        desc: "Diese Anwendung ist eine unabhängige Open-Source-Software und steht in keinerlei Verbindung, Partnerschaft oder geschäftlichen Beziehung zur Blaupunkt-Markengruppe oder deren Lizenznehmern. Alle Produktnamen, Marken und eingetragenen Warenzeichen sind Eigentum ihrer jeweiligen Inhaber. Die Verarbeitung lokaler Backup-Dateien dient der Interoperabilität und berührt keine Schutzrechte der Original-App."
+      }
+    }
   },
   en: {
     common: {
@@ -516,6 +556,46 @@ export const translations: Record<Locale, Record<string, object>> = {
       male: "Male",
       female: "Female",
     },
+    settings: {
+      title: "Settings",
+      tab_general: "General",
+      tab_sync: "Cloud Sync",
+      tab_legal: "Legal & Impressum",
+      general: {
+        title: "General Settings",
+        lang: "Display Language",
+        theme: "Color Theme",
+        device_profile: "Active Smart Ring/Watch Profile",
+        device_hint: "Choose the profile matching your wearable. This determines standard ranges and data mappings."
+      },
+      sync: {
+        title: "Cloud Synchronization (Plugin System)",
+        subtitle: "Connect an external storage bridge to backup and sync your database securely across your devices.",
+        toggle_label: "Enable Cloud Sync",
+        provider: "Storage Provider Bridge",
+        testing: "Testing connection...",
+        test_success: "Connection successful!",
+        test_fail: "Connection failed. Please check your credentials.",
+        syncing: "Synchronizing...",
+        pull_success: "Database successfully pulled and merged!",
+        pull_fail: "Failed to pull data from cloud.",
+        push_success: "Database successfully backed up to cloud!",
+        push_fail: "Failed to push data to cloud."
+      }
+    },
+    legal: {
+      gdpr: {
+        title: "Privacy & GDPR Compliance",
+        subtitle: "100% Client-Side Local Storage",
+        desc1: "This application processes and stores all your health telemetry metrics exclusively inside your browser's local sandbox (IndexedDB). No analytics, tracking or server-side telemetry are bundled.",
+        desc2: "The optional Cloud Sync is direct client-to-storage. Your login credentials are saved encrypted solely on your local device."
+      },
+      disclaimer: {
+        title: "Legal Notice & Trademark Disclaimer",
+        subtitle: "Independent Third-Party Companion",
+        desc: "This application is an independent, open-source companion tool and is not affiliated, authorized, endorsed, or in any way connected with Blaupunkt or its subsidiaries. All product names, logos, and brands are property of their respective owners. Parsing local backups complies with interoperability principles."
+      }
+    }
   },
   fr: {
     common: {
@@ -774,6 +854,46 @@ export const translations: Record<Locale, Record<string, object>> = {
       male: "Masculin",
       female: "Féminin",
     },
+    settings: {
+      title: "Paramètres",
+      tab_general: "Général",
+      tab_sync: "Synchro Cloud",
+      tab_legal: "Mentions Légales",
+      general: {
+        title: "Paramètres Généraux",
+        lang: "Langue d'affichage",
+        theme: "Thème de Couleur",
+        device_profile: "Profil de Bague/Montre Active",
+        device_hint: "Choisissez le profil correspondant à votre appareil connecté."
+      },
+      sync: {
+        title: "Synchronisation Cloud (Système de Plugins)",
+        subtitle: "Connectez un stockage externe pour sauvegarder et synchroniser votre base de données en toute sécurité.",
+        toggle_label: "Activer la synchronisation Cloud",
+        provider: "Fournisseur de Stockage",
+        testing: "Test de connexion...",
+        test_success: "Connexion réussie !",
+        test_fail: "Échec de connexion. Veuillez vérifier les paramètres.",
+        syncing: "Synchronisation...",
+        pull_success: "Données récupérées et fusionnées avec succès !",
+        pull_fail: "Échec de la récupération des données.",
+        push_success: "Données sauvegardées sur le cloud avec succès !",
+        push_fail: "Échec de la sauvegarde sur le cloud."
+      }
+    },
+    legal: {
+      gdpr: {
+        title: "Confidentialité & RGPD",
+        subtitle: "Stockage 100% Local sur le Navigateur",
+        desc1: "Cette application traite et stocke toutes vos données de santé exclusivement dans le stockage local de votre navigateur (IndexedDB). Aucune donnée n'est transmise.",
+        desc2: "La synchronisation cloud facultative se fait directement avec votre propre stockage (ex. WebDAV). Vos identifiants restent stockés localement."
+      },
+      disclaimer: {
+        title: "Mentions Légales & Clause de non-responsabilité",
+        subtitle: "Outil Tiers Indépendant",
+        desc: "Cette application est un logiciel open source indépendant et n'a aucune affiliation, partenariat ou relation commerciale avec le groupe de marques Blaupunkt. Tous les noms de produits et marques appartiennent à leurs propriétaires respectifs."
+      }
+    }
   },
   es: {
     common: {
@@ -1032,6 +1152,46 @@ export const translations: Record<Locale, Record<string, object>> = {
       male: "Masculino",
       female: "Femenino",
     },
+    settings: {
+      title: "Ajustes",
+      tab_general: "General",
+      tab_sync: "Sincronización",
+      tab_legal: "Aviso Legal",
+      general: {
+        title: "Ajustes Generales",
+        lang: "Idioma",
+        theme: "Tema de Color",
+        device_profile: "Perfil de Dispositivo Activo",
+        device_hint: "Seleccione el perfil que coincida con su dispositivo inteligente."
+      },
+      sync: {
+        title: "Sincronización en la Nube (Sistema de Plugins)",
+        subtitle: "Conecte un almacenamiento externo para respaldar y sincronizar sus datos de forma segura.",
+        toggle_label: "Activar sincronización en la nube",
+        provider: "Proveedor de Almacenamiento",
+        testing: "Probando conexión...",
+        test_success: "¡Conexión establecida con éxito!",
+        test_fail: "Conexión fallida. Por favor, compruebe los datos.",
+        syncing: "Sincronizando...",
+        pull_success: "¡Datos descargados y fusionados con éxito!",
+        pull_fail: "Error al descargar datos de la nube.",
+        push_success: "¡Datos guardados en la nube con éxito!",
+        push_fail: "Error al guardar en la nube."
+      }
+    },
+    legal: {
+      gdpr: {
+        title: "Privacidad y RGPD",
+        subtitle: "Almacenamiento 100% Local en el Navegador",
+        desc1: "Esta aplicación procesa y almacena todos sus datos de salud exclusivamente en la base de datos local de su navegador (IndexedDB). No se transmiten datos a ningún servidor.",
+        desc2: "La suministrada sincronización opcional en la nube se realiza directamente a su almacenamiento. Sus credenciales se guardan localmente de forma encriptada."
+      },
+      disclaimer: {
+        title: "Aviso Legal y Declinación de Responsabilidad",
+        subtitle: "Aplicación de Terceros Independiente",
+        desc: "Esta aplicación es un software libre e independiente y no tiene afiliación, patrocinio ni relación comercial con el grupo de marcas Blaupunkt. Todas las marcas registradas pertenecen a sus respectivos propietarios."
+      }
+    }
   },
 };
 
